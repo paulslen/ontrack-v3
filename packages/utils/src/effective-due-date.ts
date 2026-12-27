@@ -7,7 +7,7 @@
 
 import { startOfDay, isToday, isFuture } from "date-fns";
 import type { Task } from "@tasktrove/types/core";
-import { calculateNextDueDate } from "./recurring-task-processor";
+import { calculateNextDueDate, toDateKey } from "./recurring-task-processor";
 
 /**
  * Get the effective due date for a task.
@@ -37,40 +37,19 @@ export function getEffectiveDueDate(task: Task): Date | null {
     return originalDate;
   }
 
-  // If original date is past, find next occurrence
+  // If original date is past, step forward through occurrences (skipping skipped dates)
+  // until we reach today or a future date
+  const skippedDates = task.skippedDates ?? [];
   let nextDate = originalDate;
-
-  // Keep calculating forward until we find today or a future date
-  while (startOfDay(nextDate) < startOfDay(today)) {
-    // For daily recurring, just add one day at a time
-    if (task.recurring === "RRULE:FREQ=DAILY;INTERVAL=1") {
-      const newDate = new Date(nextDate);
-      newDate.setDate(newDate.getDate() + 1);
-      nextDate = newDate;
-    } else {
-      const calculated = calculateNextDueDate(task.recurring, nextDate, false);
-
-      // If calculation fails, return original
-      if (!calculated) {
-        return originalDate;
-      }
-
-      // If calculation returns same date, move forward one more time
-      if (calculated <= nextDate) {
-        // Try with includeFromDate=false to get next date
-        const nextCalculated = calculateNextDueDate(
-          task.recurring,
-          nextDate,
-          false,
-        );
-        if (!nextCalculated || nextCalculated <= nextDate) {
-          return originalDate;
-        }
-        nextDate = nextCalculated;
-      } else {
-        nextDate = calculated;
-      }
+  while (
+    startOfDay(nextDate) < today ||
+    (nextDate !== originalDate && skippedDates.includes(toDateKey(nextDate)))
+  ) {
+    const calculated = calculateNextDueDate(task.recurring, nextDate, false);
+    if (!calculated || calculated <= nextDate) {
+      return originalDate;
     }
+    nextDate = calculated;
 
     // Prevent infinite loops - return original if we've gone too far
     if (nextDate.getFullYear() > today.getFullYear() + 10) {

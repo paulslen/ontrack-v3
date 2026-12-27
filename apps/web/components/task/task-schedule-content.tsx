@@ -49,6 +49,7 @@ import {
   parseRRule,
 } from "@tasktrove/types/constants"
 import { calculateNextDueDate, getRecurringReferenceDate } from "@tasktrove/utils"
+import { UpcomingOccurrences } from "./upcoming-occurrences"
 import { useAtomValue, useSetAtom } from "jotai"
 import { tasksAtom } from "@tasktrove/atoms/data/base/atoms"
 import { updateTasksAtom } from "@tasktrove/atoms/core/tasks"
@@ -101,6 +102,9 @@ export function TaskScheduleContent({
     : isMultipleTasks
       ? undefined
       : allTasks.find((t: Task) => t.id === taskId)
+  // Saved task being edited (skipping dates only applies to tasks that already exist)
+  const existingTask: Task | undefined =
+    isNewTask || isMultipleTasks ? undefined : allTasks.find((t: Task) => t.id === taskId)
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(task?.dueDate)
   const [selectedMonthlyDays, setSelectedMonthlyDays] = useState<number[]>(() => {
     // Initialize with existing monthly days from task recurring pattern
@@ -2042,6 +2046,14 @@ export function TaskScheduleContent({
                 <Repeat className="h-3 w-3" />
                 {t("recurring.current", "Current:")} {getRRuleDisplay(task.recurring || "")}
               </div>
+              {existingTask?.dueDate && (
+                <div className="mt-3 space-y-1.5">
+                  <div className="text-xs text-gray-500">
+                    {t("recurring.skipDates", "Upcoming - tap a date to skip it")}
+                  </div>
+                  <UpcomingOccurrences task={existingTask} />
+                </div>
+              )}
             </div>
           )}
         </TabsContent>

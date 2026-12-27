@@ -229,6 +229,8 @@ export const TaskSchema = z.object({
     z.literal("completedAt"),
     z.literal("autoRollover"),
   ]),
+  /** Future occurrences of a recurring task to skip, as local "yyyy-MM-dd" dates */
+  skippedDates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),
   /** Task estimation in seconds */
   estimation: z.number().optional(),
   /** Tracking ID for linking tasks */

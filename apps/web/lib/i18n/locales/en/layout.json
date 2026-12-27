@@ -74,8 +74,8 @@
       "title": "Recent"
     },
     "habits": {
-      "description": "Track repeating tasks and routines that auto-rollover",
-      "title": "Habits"
+      "description": "Every repeating task, its schedule and upcoming dates",
+      "title": "Recurring"
     },
     "inbox": {
       "description": "Capture new tasks that don't have a home yet",

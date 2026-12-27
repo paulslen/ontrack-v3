@@ -19,6 +19,7 @@ import { TaskEmptyState } from "@/components/task/task-empty-state"
 import { PermissionChecker } from "@/components/startup/permission-checker"
 import { TodayView } from "@/components/views/today-view"
 import { RecentView } from "@/components/views/recent-view"
+import { RecurringView } from "@/components/views/recurring-view"
 import { StandardTaskListView } from "@/components/views/task-list-view"
 import { TaskViewSidePanelLayout } from "@/components/task/task-view-side-panel-layout"
 
@@ -140,6 +141,8 @@ export function MainContent({ onVoiceCommand }: MainContentProps): React.ReactEl
                 <TodayView />
               ) : currentView === "recent" ? (
                 <RecentView />
+              ) : currentView === "habits" ? (
+                <RecurringView />
               ) : (
                 <StandardTaskListView />
               )

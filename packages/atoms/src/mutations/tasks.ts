@@ -124,6 +124,7 @@ const createHistoryTaskFromSnapshot = (
     id: createTaskId(uuidv4()),
     completed: true,
     recurring: undefined,
+    skippedDates: undefined,
   });
 
 const findSectionIdForTask = (
@@ -290,6 +291,7 @@ export const buildTaskUpdatePayloads = (
             subtasks: nextInstance.subtasks,
             dueDate: nextInstance.dueDate,
             recurring: nextInstance.recurring,
+            skippedDates: nextInstance.skippedDates,
           }),
           nullableFields,
         ),

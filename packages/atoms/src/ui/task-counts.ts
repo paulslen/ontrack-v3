@@ -16,7 +16,7 @@ import {
   inboxTasksAtom,
   calendarTasksAtom,
   recentTasksAtom,
-  autoRolloverTasksAtom,
+  recurringTasksAtom,
 } from "@tasktrove/atoms/data/tasks/filters";
 
 import { handleAtomError } from "@tasktrove/atoms/utils/atom-helpers";
@@ -51,7 +51,7 @@ export function createBaseViewResolver(
     recent: () => recentTasks,
     calendar: () => filterIncompleteOrArchived(get(calendarTasksAtom)),
     completed: () => completedTasks,
-    habits: () => filterIncompleteOrArchived(get(autoRolloverTasksAtom)),
+    habits: () => filterIncompleteOrArchived(get(recurringTasksAtom)),
   };
 
   return (viewId: ViewId) => {

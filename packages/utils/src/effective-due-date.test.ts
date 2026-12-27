@@ -88,13 +88,13 @@ describe("Effective Due Date", () => {
 
     it("should handle weekly recurring patterns", () => {
       const task = createTestTask({
-        dueDate: new Date("2024-01-09T00:00:00Z"), // Last Tuesday
+        dueDate: new Date(2024, 0, 9), // Last Tuesday (local)
         recurring: "RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=TU",
         recurringMode: "autoRollover",
       });
 
       const result = getEffectiveDueDate(task);
-      expect(result).toEqual(new Date("2024-01-16T00:00:00.000Z")); // Next Tuesday
+      expect(result).toEqual(new Date(2024, 0, 16)); // Next Tuesday
     });
 
     it("should return null for tasks without due dates", () => {

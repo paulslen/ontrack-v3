@@ -93,10 +93,10 @@ function getViewConfigs(t: (key: string, fallback: string) => string): Record<st
     },
     habits: {
       icon: Repeat,
-      title: t("emptyStates.habits.title", "No habits tracked yet"),
+      title: t("emptyStates.habits.title", "No recurring tasks yet"),
       description: t(
         "emptyStates.habits.description",
-        "Recurring tasks with auto-rollover recurring mode will show up here. Create a repeating task to build consistent routines.",
+        "Tasks that repeat show up here with their schedule and upcoming dates. Add one above - it repeats daily, change it with the schedule button.",
       ),
     },
     "assigned-to-me": {

@@ -200,6 +200,8 @@ interface TaskItemProps {
   showProjectBadge?: boolean
   variant?: "default" | "compact" | "minimal" | "kanban" | "narrow" | "calendar" | "subtask"
   compactTitleEditable?: boolean
+  /** Default variant: show the due date / repeat chip in the meta line (off where the schedule is shown elsewhere) */
+  showSchedule?: boolean
   actions?: {
     menu?: "visible" | "context" | "none"
     deleteButton?: boolean
@@ -216,6 +218,7 @@ export function TaskItem({
   showProjectBadge = true,
   variant = "default",
   compactTitleEditable = false,
+  showSchedule = true,
   actions,
   // Subtask-specific props
   parentTask,
@@ -1458,7 +1461,8 @@ export function TaskItem({
   const dueTomorrow = task.dueDate ? isTomorrow(task.dueDate) : false
   // Today/Tomorrow already show through the reschedule toggle; only other dates need a chip
   const showScheduleMeta =
-    Boolean(task.recurring) || (Boolean(task.dueDate) && !dueToday && !dueTomorrow)
+    showSchedule &&
+    (Boolean(task.recurring) || (Boolean(task.dueDate) && !dueToday && !dueTomorrow))
   const taskLabels = getLabelsFromIds(task.labels)
   const hasMeta =
     showScheduleMeta || taskLabels.length > 0 || hasEstimation || isThisTaskTimerActive

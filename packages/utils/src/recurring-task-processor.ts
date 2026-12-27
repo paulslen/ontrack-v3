@@ -148,40 +148,59 @@ function normalizeToLocalDate(date: Date): Date {
 }
 
 /**
- * For date-only recurrences (no BYHOUR), rrule.js yields UTC-based instants.
- * We want to treat them as floating local dates: Y-M-D from UTC, time = 00:00 local.
+ * rrule.js computes in UTC. To keep weekdays and day numbers anchored to the user's calendar,
+ * local wall-clock components are passed in as "floating" UTC instants and read back the same way
+ * (the approach recommended by rrule.js). Without this, local midnight Monday in a UTC+ zone is
+ * Sunday in UTC and BYDAY=MO lands on Tuesday local.
  */
-function finalizeOccurrenceDate(rrule: string, date: Date): Date {
-  const options = parseRRuleOptions(rrule);
-  if (!options) {
-    return normalizeToLocalDate(date);
-  }
-  const byhourArray = options.byhour;
-  const hasByHour = Array.isArray(byhourArray)
-    ? byhourArray.length > 0
-    : typeof options.byhour === "number";
-  // If there is an explicit hour, preserve local components as-is.
-  if (hasByHour) {
-    return normalizeToLocalDate(date);
-  }
-  // Date-only: use UTC Y-M-D, set local midnight
+function toFloatingUtc(date: Date): Date {
+  return new Date(
+    Date.UTC(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      date.getHours(),
+      date.getMinutes(),
+      date.getSeconds(),
+      date.getMilliseconds(),
+    ),
+  );
+}
+
+function fromFloatingUtc(date: Date): Date {
   return new Date(
     date.getUTCFullYear(),
     date.getUTCMonth(),
     date.getUTCDate(),
-    0,
-    0,
-    0,
-    0,
+    date.getUTCHours(),
+    date.getUTCMinutes(),
+    date.getUTCSeconds(),
+    date.getUTCMilliseconds(),
   );
 }
 
-function copyUtcTime(source: Date, target: Date): void {
-  target.setUTCHours(
-    source.getUTCHours(),
-    source.getUTCMinutes(),
-    source.getUTCSeconds(),
-    source.getUTCMilliseconds(),
+/**
+ * Multi-line (union) rules are date-only unless they set BYHOUR: snap them to local midnight.
+ */
+function finalizeOccurrenceDate(rrule: string, date: Date): Date {
+  const options = parseRRuleOptions(rrule);
+  const byhour = options?.byhour;
+  const hasByHour = Array.isArray(byhour)
+    ? byhour.length > 0
+    : typeof byhour === "number";
+  if (hasByHour) {
+    return date;
+  }
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/** Copy the local time of day, so the calendar date never moves across DST changes */
+function copyLocalTime(source: Date, target: Date): void {
+  target.setHours(
+    source.getHours(),
+    source.getMinutes(),
+    source.getSeconds(),
+    source.getMilliseconds(),
   );
 }
 
@@ -203,7 +222,7 @@ function calculateSimpleMonthlyNextDate(
   const targetMonth = target.getMonth();
   const lastDay = daysInMonth(targetYear, targetMonth);
   target.setDate(Math.min(originalDay, lastDay));
-  copyUtcTime(fromDate, target);
+  copyLocalTime(fromDate, target);
 
   return target;
 }
@@ -308,7 +327,7 @@ function calculateMonthlyByMonthDayNextDate(
     if (nextDayThisMonth !== undefined) {
       const candidate = new Date(fromDate);
       candidate.setDate(nextDayThisMonth);
-      copyUtcTime(fromDate, candidate);
+      copyLocalTime(fromDate, candidate);
       return candidate;
     }
   }
@@ -332,7 +351,7 @@ function calculateMonthlyByMonthDayNextDate(
       const nextDay = resolvedDays[0];
       if (nextDay !== undefined && Number.isFinite(nextDay)) {
         target.setDate(nextDay);
-        copyUtcTime(fromDate, target);
+        copyLocalTime(fromDate, target);
         return target;
       }
     }
@@ -385,7 +404,7 @@ function calculateMonthlyByWeekdaySetposNextDate(
     );
     if (nextCurrent) {
       const result = new Date(nextCurrent);
-      copyUtcTime(fromDate, result);
+      copyLocalTime(fromDate, result);
       return result;
     }
   }
@@ -408,7 +427,7 @@ function calculateMonthlyByWeekdaySetposNextDate(
         const targetDate = filteredDates[0];
         if (targetDate) {
           const result = new Date(targetDate);
-          copyUtcTime(fromDate, result);
+          copyLocalTime(fromDate, result);
           return result;
         }
       }
@@ -434,7 +453,7 @@ function isAfterUntil(date: Date, until?: string): boolean {
   const untilDate = new Date(
     Date.UTC(Number(year), Number(month) - 1, Number(day), 23, 59, 59, 999),
   );
-  return date.getTime() > untilDate.getTime();
+  return toFloatingUtc(date).getTime() > untilDate.getTime();
 }
 
 function buildRRuleInstance(
@@ -446,7 +465,7 @@ function buildRRuleInstance(
     return null;
   }
 
-  const normalizedReference = normalizeToLocalDate(referenceDate);
+  const floatingReference = toFloatingUtc(referenceDate);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { dtstart, ...rest } = options;
 
@@ -463,7 +482,7 @@ function buildRRuleInstance(
     return new RRule({
       ...rest,
       ...(adjustedUntil ? { until: adjustedUntil } : {}),
-      dtstart: normalizedReference,
+      dtstart: floatingReference,
     });
   } catch {
     return null;
@@ -538,28 +557,21 @@ export function dateMatchesRecurringPattern(
       parsed.freq === "MINUTELY" ||
       parsed.freq === "SECONDLY";
 
+    const floatingDate = toFloatingUtc(date);
     if (isSubDaily) {
-      const occurrence = rule.after(date, true);
-      return !!occurrence && occurrence.getTime() === date.getTime();
+      const occurrence = rule.after(floatingDate, true);
+      return !!occurrence && occurrence.getTime() === floatingDate.getTime();
     }
 
-    const utcStart = new Date(
-      Date.UTC(
-        date.getUTCFullYear(),
-        date.getUTCMonth(),
-        date.getUTCDate(),
-        0,
-        0,
-        0,
-        0,
-      ),
+    const dayStart = new Date(
+      Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()),
     );
-    const occurrence = rule.after(utcStart, true);
+    const occurrence = rule.after(dayStart, true);
     if (!occurrence) return false;
     return (
-      occurrence.getUTCFullYear() === date.getUTCFullYear() &&
-      occurrence.getUTCMonth() === date.getUTCMonth() &&
-      occurrence.getUTCDate() === date.getUTCDate()
+      occurrence.getUTCFullYear() === date.getFullYear() &&
+      occurrence.getUTCMonth() === date.getMonth() &&
+      occurrence.getUTCDate() === date.getDate()
     );
   };
 
@@ -641,15 +653,9 @@ function calculateNextDueDateSingle(
     return null;
   }
 
-  if (includeFromDate) {
-    const inclusiveMatch = rule.after(reference, true);
-    if (inclusiveMatch && inclusiveMatch.getTime() === reference.getTime()) {
-      return normalizeToLocalDate(reference);
-    }
-  }
-
-  const nextOccurrence = rule.after(reference, includeFromDate);
-  return nextOccurrence ? normalizeToLocalDate(nextOccurrence) : null;
+  const floatingReference = toFloatingUtc(reference);
+  const nextOccurrence = rule.after(floatingReference, includeFromDate);
+  return nextOccurrence ? fromFloatingUtc(nextOccurrence) : null;
 }
 
 export function calculateNextDueDate(
@@ -675,6 +681,118 @@ export function calculateNextDueDate(
   return best ? finalizeOccurrenceDate(best.rule, best.date) : null;
 }
 
+/** Local calendar date as "yyyy-MM-dd", the format of `Task.skippedDates` */
+export function toDateKey(date: Date): string {
+  const month = `${date.getMonth() + 1}`.padStart(2, "0");
+  const day = `${date.getDate()}`.padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function startOfLocalDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/** Upper bound for loops that step through occurrences (a daily task years overdue still fits) */
+const MAX_OCCURRENCE_STEPS = 20000;
+
+/**
+ * Next occurrence after `fromDate` that is not in `skippedDates`
+ * (and, when `notBefore` is given, falls after that day).
+ */
+function nextAllowedOccurrence(
+  rrule: string,
+  fromDate: Date,
+  skippedDates: readonly string[],
+  notBefore?: Date,
+): Date | null {
+  let next = calculateNextDueDate(rrule, fromDate);
+  for (let step = 0; next && step < MAX_OCCURRENCE_STEPS; step++) {
+    const tooEarly =
+      notBefore !== undefined &&
+      startOfLocalDay(next) <= startOfLocalDay(notBefore);
+    if (!tooEarly && !skippedDates.includes(toDateKey(next))) {
+      return next;
+    }
+    next = calculateNextDueDate(rrule, next);
+  }
+  return null;
+}
+
+/**
+ * A plain monthly rule recomputed from a day capped by a short month (Jan 31 → Feb 28) would
+ * stay on the 28th. Pinning the original day keeps it on the 31st (or the month's last day).
+ */
+function pinMonthDay(rrule: string, dueDate: Date): string {
+  const parsed = parseRRule(rrule);
+  if (!isSimpleMonthlyRule(parsed) || dueDate.getDate() < 29) {
+    return rrule;
+  }
+  return `${rrule};BYMONTHDAY=${dueDate.getDate()}`;
+}
+
+/**
+ * Upcoming occurrences of a recurring task, starting with its current due date (even when
+ * overdue), followed by the next dates from `today` on.
+ * Skipped dates are included (flagged) so they can be shown and un-skipped.
+ */
+export function getUpcomingOccurrences(
+  task: Task,
+  count: number,
+  today: Date = new Date(),
+): { date: Date; skipped: boolean }[] {
+  if (!task.recurring || !task.dueDate) {
+    return [];
+  }
+  const skipped = task.skippedDates ?? [];
+  const startOfToday = startOfLocalDay(today);
+  const occurrences = [{ date: new Date(task.dueDate), skipped: false }];
+  let current: Date | null = new Date(task.dueDate);
+  for (
+    let step = 0;
+    occurrences.length < count && step < MAX_OCCURRENCE_STEPS;
+    step++
+  ) {
+    current = calculateNextDueDate(task.recurring, current);
+    if (!current) break;
+    if (current < startOfToday) continue;
+    occurrences.push({
+      date: current,
+      skipped: skipped.includes(toDateKey(current)),
+    });
+  }
+  return occurrences;
+}
+
+/**
+ * Task fields to update when the user skips (or un-skips) one occurrence.
+ * Skipping the current due date moves the task to the next non-skipped occurrence;
+ * other dates are toggled in `skippedDates`.
+ */
+export function toggleSkippedOccurrence(
+  task: Task,
+  date: Date,
+): Pick<Task, "dueDate" | "skippedDates"> | null {
+  if (!task.recurring || !task.dueDate) {
+    return null;
+  }
+  const key = toDateKey(date);
+  const skipped = task.skippedDates ?? [];
+
+  if (key === toDateKey(task.dueDate)) {
+    const next = nextAllowedOccurrence(task.recurring, task.dueDate, skipped);
+    if (!next) return null;
+    const remaining = skipped.filter((d) => d > toDateKey(next));
+    return { dueDate: next, skippedDates: remaining };
+  }
+
+  return {
+    dueDate: task.dueDate,
+    skippedDates: skipped.includes(key)
+      ? skipped.filter((d) => d !== key)
+      : [...skipped, key].sort(),
+  };
+}
+
 /**
  * Generate next task instance from a completed recurring task
  */
@@ -688,15 +806,21 @@ export function generateNextTaskInstance(completedTask: Task): Task | null {
     return null;
   }
 
+  // Schedules anchored to the due date keep their day of month; "completedAt" re-anchors anyway
+  const schedule =
+    completedTask.recurringMode === "completedAt"
+      ? completedTask.recurring
+      : pinMonthDay(completedTask.recurring, completedTask.dueDate);
+
   // Handle COUNT limitation
-  let nextRecurringPattern = completedTask.recurring;
+  let nextRecurringPattern = schedule;
   if (parsed.count !== undefined) {
     if (parsed.count <= 1) {
       return null;
     }
 
     const newCount = parsed.count - 1;
-    nextRecurringPattern = completedTask.recurring.replace(
+    nextRecurringPattern = nextRecurringPattern.replace(
       /COUNT=\d+/,
       `COUNT=${newCount}`,
     );
@@ -709,9 +833,19 @@ export function generateNextTaskInstance(completedTask: Task): Task | null {
     completedTask.completedAt,
   );
 
-  const nextDueDate = calculateNextDueDate(
-    completedTask.recurring,
+  // A task completed after its due day should not come back already overdue:
+  // skip ahead (keeping the schedule) to the first occurrence after the completion day.
+  const completedLate =
+    completedTask.completedAt !== undefined &&
+    startOfLocalDay(completedTask.dueDate) <
+      startOfLocalDay(completedTask.completedAt);
+
+  const skippedDates = completedTask.skippedDates ?? [];
+  const nextDueDate = nextAllowedOccurrence(
+    schedule,
     referenceDate,
+    skippedDates,
+    completedLate ? completedTask.completedAt : undefined,
   );
 
   if (!nextDueDate) {
@@ -732,6 +866,11 @@ export function generateNextTaskInstance(completedTask: Task): Task | null {
     createdAt: new Date(),
     recurring: nextRecurringPattern,
     subtasks: resetSubtasks,
+    ...(completedTask.skippedDates
+      ? {
+          skippedDates: skippedDates.filter((d) => d > toDateKey(nextDueDate)),
+        }
+      : {}),
   };
 
   return nextTask;

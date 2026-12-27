@@ -200,8 +200,8 @@ export const STANDARD_VIEW_METADATA: Record<
     iconType: "calendar" as const,
   },
   habits: {
-    title: "Habits",
-    description: "Track repeating tasks and routines that auto-rollover",
+    title: "Recurring",
+    description: "Every repeating task, its schedule and upcoming dates",
     iconType: "habits" as const,
   },
   // analytics: {

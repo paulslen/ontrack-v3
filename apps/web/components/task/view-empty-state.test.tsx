@@ -41,13 +41,11 @@ describe("ViewEmptyState", () => {
     ).toBeInTheDocument()
   })
 
-  it("should render habits empty state", () => {
+  it("should render habits (Recurring) empty state", () => {
     render(<ViewEmptyState viewId="habits" />)
 
-    expect(screen.getByText("No habits tracked yet")).toBeInTheDocument()
-    expect(
-      screen.getByText(/Recurring tasks with auto-rollover recurring mode will show up here/),
-    ).toBeInTheDocument()
+    expect(screen.getByText("No recurring tasks yet")).toBeInTheDocument()
+    expect(screen.getByText(/Tasks that repeat show up here/)).toBeInTheDocument()
   })
 
   it("should render assigned-to-me empty state", () => {

@@ -443,9 +443,9 @@ describe("dateMatchesRecurringPattern", () => {
 
     it("should correctly normalize dates for comparison", () => {
       // Test that time differences don't affect date matching
-      const date1 = new Date("2024-01-15T00:00:00.000Z");
-      const date2 = new Date("2024-01-15T23:59:59.999Z");
-      const ref = new Date("2024-01-15T12:00:00.000Z");
+      const date1 = new Date(2024, 0, 15, 0, 0, 0, 0);
+      const date2 = new Date(2024, 0, 15, 23, 59, 59, 999);
+      const ref = new Date(2024, 0, 15, 12, 0, 0, 0);
 
       expect(dateMatchesRecurringPattern(date1, "RRULE:FREQ=DAILY", ref)).toBe(
         true,
@@ -601,7 +601,7 @@ describe("calculateNextDueDate", () => {
         "RRULE:FREQ=YEARLY;BYMONTH=3,6",
         baseDate,
       );
-      expect(nextDate).toEqual(new Date("2024-03-15T10:00:00.000Z"));
+      expect(nextDate).toEqual(new Date("2024-03-15T09:00:00.000Z"));
     });
 
     it("should handle yearly with multiple BYMONTH values (later in year)", () => {
@@ -610,7 +610,7 @@ describe("calculateNextDueDate", () => {
         "RRULE:FREQ=YEARLY;BYMONTH=6,9",
         baseDate,
       );
-      expect(nextDate).toEqual(new Date("2024-06-15T10:00:00.000Z"));
+      expect(nextDate).toEqual(new Date("2024-06-15T09:00:00.000Z"));
     });
 
     it("should handle yearly with multiple BYMONTH rolling to next year", () => {
@@ -620,7 +620,7 @@ describe("calculateNextDueDate", () => {
         "RRULE:FREQ=YEARLY;BYMONTH=3,6",
         decemberDate,
       );
-      expect(nextDate).toEqual(new Date("2025-03-15T10:00:00.000Z"));
+      expect(nextDate).toEqual(new Date("2025-03-15T09:00:00.000Z"));
     });
 
     it("should handle month-end edge cases with multiple days", () => {
@@ -665,9 +665,10 @@ describe("calculateNextDueDate", () => {
       if (!nextDate) {
         throw new Error("nextDate should not be null");
       }
-      const diffMs =
-        (nextDate.getTime() - zonedAnchor.getTime()) / (1000 * 60 * 60 * 24);
-      expect(diffMs).toBeCloseTo(1, 5);
+      // One calendar day later at the same local time (23h here: DST starts on Mar 10)
+      const expected = new Date(zonedAnchor);
+      expected.setDate(expected.getDate() + 1);
+      expect(nextDate).toEqual(expected);
     });
   });
 
@@ -963,7 +964,9 @@ describe("calculateNextDueDate - Comprehensive UI Pattern Coverage", () => {
         "RRULE:FREQ=DAILY;BYHOUR=9,21;BYMINUTE=0;BYSECOND=0",
         midMorning,
       );
-      expect(nextDate).toEqual(new Date("2024-01-15T21:00:00.000Z"));
+      expect(nextDate).toEqual(
+        new Date(2024, 0, 15, 9, 0) /* BYHOUR is local time */,
+      );
     });
 
     it("should handle Monday/Friday evenings at 20:00", () => {
@@ -972,7 +975,9 @@ describe("calculateNextDueDate - Comprehensive UI Pattern Coverage", () => {
         "RRULE:FREQ=WEEKLY;BYDAY=MO,FR;BYHOUR=20;BYMINUTE=0",
         tuesdayAnchor,
       );
-      expect(nextDate).toEqual(new Date("2024-01-19T20:00:00.000Z"));
+      expect(nextDate).toEqual(
+        new Date(2024, 0, 19, 20, 0) /* BYHOUR is local time */,
+      );
     });
 
     it("should handle every other day cadence", () => {
@@ -990,7 +995,7 @@ describe("calculateNextDueDate - Comprehensive UI Pattern Coverage", () => {
         "RRULE:FREQ=MONTHLY;INTERVAL=2",
         january,
       );
-      expect(nextDate).toEqual(new Date("2024-03-15T10:00:00.000Z"));
+      expect(nextDate).toEqual(new Date("2024-03-15T09:00:00.000Z"));
     });
 
     it("should handle every other Friday starting from the second Friday", () => {
@@ -1054,7 +1059,7 @@ describe("calculateNextDueDate - Comprehensive UI Pattern Coverage", () => {
         "RRULE:FREQ=YEARLY;BYMONTH=7;BYDAY=TH;BYSETPOS=3",
         januaryStart,
       );
-      expect(nextDate).toEqual(new Date("2024-07-18T10:00:00.000Z"));
+      expect(nextDate).toEqual(new Date("2024-07-18T09:00:00.000Z"));
     });
 
     it("should handle explicit 7th-of-month patterns", () => {
@@ -1174,7 +1179,7 @@ describe("calculateNextDueDate - Comprehensive UI Pattern Coverage", () => {
         "RRULE:FREQ=MONTHLY;BYDAY=MO;BYSETPOS=5",
         februaryDate,
       );
-      expect(nextDate).toEqual(new Date("2024-04-29T10:00:00.000Z"));
+      expect(nextDate).toEqual(new Date("2024-04-29T09:00:00.000Z"));
     });
 
     it("should return null when BYSETPOS is impossible (>=6)", () => {
@@ -1209,7 +1214,7 @@ describe("calculateNextDueDate - Comprehensive UI Pattern Coverage", () => {
         baseDate,
       );
       // Last Monday in May 2024 is May 27th
-      expect(nextDate).toEqual(new Date("2024-05-27T10:00:00.000Z"));
+      expect(nextDate).toEqual(new Date("2024-05-27T09:00:00.000Z"));
     });
   });
 
@@ -1231,7 +1236,7 @@ describe("calculateNextDueDate - Comprehensive UI Pattern Coverage", () => {
         "RRULE:FREQ=MONTHLY;INTERVAL=3",
         janDate,
       );
-      expect(nextDate).toEqual(new Date("2024-04-15T10:00:00.000Z"));
+      expect(nextDate).toEqual(new Date("2024-04-15T09:00:00.000Z"));
     });
 
     it("should handle yearly pattern with interval > 1", () => {
@@ -1250,7 +1255,7 @@ describe("calculateNextDueDate - Comprehensive UI Pattern Coverage", () => {
         baseDate,
       );
       // Every 6 months from January → July, first Monday in July 2024 is July 1st
-      expect(nextDate).toEqual(new Date("2024-07-01T10:00:00.000Z"));
+      expect(nextDate).toEqual(new Date("2024-07-01T09:00:00.000Z"));
     });
   });
 
@@ -1308,7 +1313,7 @@ describe("calculateNextDueDate - Comprehensive UI Pattern Coverage", () => {
         lateDate,
       );
       // Next occurrence: March 15th, 2025
-      expect(nextDate).toEqual(new Date("2025-03-15T10:00:00.000Z"));
+      expect(nextDate).toEqual(new Date("2025-03-15T09:00:00.000Z"));
     });
 
     it("should handle COUNT constraint with BYSETPOS patterns", () => {
@@ -1691,8 +1696,8 @@ describe("Edge Cases and Error Handling", () => {
     const leapYearDate = new Date("2024-02-29T10:00:00.000Z");
     const nextDate = calculateNextDueDate("RRULE:FREQ=MONTHLY", leapYearDate);
 
-    // Should preserve the same time (10:00 UTC) without DST shifts
-    expect(nextDate).toEqual(new Date("2024-03-29T10:00:00.000Z"));
+    // Keeps the local time of day (02:00 PST → 02:00 PDT)
+    expect(nextDate).toEqual(new Date("2024-03-29T09:00:00.000Z"));
   });
 
   it("should preserve time across DST transitions for daily recurring", () => {
@@ -1700,8 +1705,8 @@ describe("Edge Cases and Error Handling", () => {
     const beforeDST = new Date("2024-03-09T14:00:00.000Z");
     const nextDate = calculateNextDueDate("RRULE:FREQ=DAILY", beforeDST);
 
-    // Should preserve the same UTC time, not shift due to DST
-    expect(nextDate).toEqual(new Date("2024-03-10T14:00:00.000Z"));
+    // Keeps the local time of day across the DST change, so the calendar date never shifts
+    expect(nextDate).toEqual(new Date("2024-03-10T13:00:00.000Z"));
   });
 
   it("should preserve time across DST transitions for weekly recurring", () => {
@@ -1709,8 +1714,8 @@ describe("Edge Cases and Error Handling", () => {
     const beforeDST = new Date("2024-03-07T15:30:00.000Z");
     const nextDate = calculateNextDueDate("RRULE:FREQ=WEEKLY", beforeDST);
 
-    // Should preserve the same UTC time
-    expect(nextDate).toEqual(new Date("2024-03-14T15:30:00.000Z"));
+    // Keeps the local time of day across the DST change
+    expect(nextDate).toEqual(new Date("2024-03-14T14:30:00.000Z"));
   });
 
   it("should handle invalid weekday in BYDAY", () => {

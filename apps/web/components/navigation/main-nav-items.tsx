@@ -49,7 +49,7 @@ export function getMainNavItems({ taskCountsData, t }: MainNavItemsConfig): Main
     },
     {
       id: "habits",
-      label: t("common:mainNav.habits", "Habits"),
+      label: t("common:mainNav.habits", "Recurring"),
       icon: <Repeat className="h-4 w-4" />,
       count: taskCountsData.habits || 0,
       href: "/habits",

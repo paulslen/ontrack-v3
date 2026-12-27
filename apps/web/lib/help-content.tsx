@@ -343,24 +343,20 @@ export function getHelpContent(routeContext: RouteContext): HelpContent | null {
 
     case "habits":
       return {
-        title: "Habits",
+        title: "Recurring",
         content: (
           <HelpSection>
             <HelpDescription>
-              Stay consistent with routines powered by auto-rollover recurring tasks.
+              Every repeating task in one place, with its schedule and next dates.
             </HelpDescription>
             <HelpList
               items={[
-                "Tasks with auto-rollover recurrence appear here automatically",
-                "Great for daily, weekly, or custom cadence routines",
-                "Mark a habit complete to roll it forward to the next occurrence",
-                "Track streaks by reviewing completion history regularly",
+                "Tap the schedule to change how often a task repeats",
+                "Tap an upcoming date to skip it; tap again to bring it back",
+                "Skipping the first date moves the task to its next date",
+                "Checking a task off moves it to its next date that isn't skipped",
               ]}
             />
-            <HelpTip variant="tip">
-              <strong>Consistency tip:</strong> Keep habits lightweight—small wins compound over
-              time.
-            </HelpTip>
           </HelpSection>
         ),
       }

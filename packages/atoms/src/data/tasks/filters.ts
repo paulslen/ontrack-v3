@@ -245,6 +245,25 @@ export const autoRolloverTasksAtom = namedAtom(
 );
 
 /**
+ * Recurring tasks (any recurring mode) - shown in the Recurring view (route /habits)
+ */
+export const recurringTasksAtom = namedAtom(
+  "recurringTasksAtom",
+  atom((get) =>
+    withErrorHandling(
+      () => {
+        const activeTasks = get(activeTasksAtom);
+        return activeTasks.filter(
+          (task: Task) => Boolean(task.recurring) && !task.completed,
+        );
+      },
+      "recurringTasksAtom",
+      [],
+    ),
+  ),
+);
+
+/**
  * Project group tasks atom
  * Returns a function that takes a groupId and returns all tasks from projects in that group (and nested groups)
  * This supports the flat task view for project groups
@@ -314,7 +333,7 @@ export const baseFilteredTasksAtom = namedAtom(
             case "completed":
               return get(completedTasksAtom);
             case "habits":
-              return get(autoRolloverTasksAtom);
+              return get(recurringTasksAtom);
             case "all":
               return activeTasks;
             default:

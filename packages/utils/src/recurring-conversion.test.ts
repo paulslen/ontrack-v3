@@ -174,20 +174,12 @@ describe("Enhanced Natural Language Parser with RRULE conversion", () => {
         "RRULE:FREQ=YEARLY;BYMONTH=6;BYMONTHDAY=15",
         "RRULE:FREQ=YEARLY;BYMONTH=9;BYMONTHDAY=15",
       ].join("\n");
-      const ref = new Date("2025-01-01T00:00:00Z");
+      const ref = new Date(2025, 0, 1);
       expect(
-        dateMatchesRecurringPattern(
-          new Date("2025-01-14T00:00:00Z"),
-          union,
-          ref,
-        ),
+        dateMatchesRecurringPattern(new Date(2025, 0, 14), union, ref),
       ).toBe(true);
       expect(
-        dateMatchesRecurringPattern(
-          new Date("2025-01-15T00:00:00Z"),
-          union,
-          ref,
-        ),
+        dateMatchesRecurringPattern(new Date(2025, 0, 15), union, ref),
       ).toBe(false);
     });
 

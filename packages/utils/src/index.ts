@@ -53,6 +53,7 @@ export * from "./effective-due-date";
 
 // Recurring task processor utilities
 export * from "./recurring-task-processor";
+export * from "./recurrence-summary";
 
 // Object manipulation utilities
 export * from "./object-utils";

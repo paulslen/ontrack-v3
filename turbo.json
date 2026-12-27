@@ -44,6 +44,7 @@
     "ENABLE_HALLOWEEN_THEME",
     "VITEST",
     "NEXT_RUNTIME",
-    "SHOW_DEBUG_BADGE"
+    "SHOW_DEBUG_BADGE",
+    "TZ"
   ]
 }

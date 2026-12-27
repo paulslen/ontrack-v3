@@ -27,6 +27,7 @@ export {
   overdueTasksAtom,
   completedTasksAtom,
   autoRolloverTasksAtom,
+  recurringTasksAtom,
   projectGroupTasksAtom,
   baseFilteredTasksAtom,
 } from "./filters";

@@ -154,7 +154,7 @@ export function routeContainsTaskBase(
         case "completed":
           return task.completed;
         case "habits":
-          return task.recurringMode === "autoRollover" && !task.completed;
+          return Boolean(task.recurring) && !task.completed;
         case "inbox":
           return shouldTaskBeInInbox(task.projectId, projectIds);
         case "all":

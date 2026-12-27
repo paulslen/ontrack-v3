@@ -179,6 +179,11 @@ vi.mock("date-fns", () => ({
 }))
 
 // Mock the recurring task processor
+// Rendered for saved recurring tasks; covered by its own tests
+vi.mock("./upcoming-occurrences", () => ({
+  UpcomingOccurrences: () => <div data-testid="upcoming-occurrences" />,
+}))
+
 vi.mock("@tasktrove/utils", () => ({
   calculateNextDueDate: vi.fn(() => new Date()),
   getRecurringReferenceDate: vi.fn((dueDate) => dueDate),
