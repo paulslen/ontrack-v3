@@ -45,6 +45,11 @@
     "VITEST",
     "NEXT_RUNTIME",
     "SHOW_DEBUG_BADGE",
-    "TZ"
+    "TZ",
+    "CRON_SECRET",
+    "TELEGRAM_BOT_TOKEN",
+    "TELEGRAM_CHAT_ID",
+    "TELEGRAM_TIME_ZONE",
+    "TELEGRAM_WEBHOOK_SECRET"
   ]
 }

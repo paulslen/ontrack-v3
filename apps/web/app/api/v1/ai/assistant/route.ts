@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server"
-import Anthropic from "@anthropic-ai/sdk"
 import {
   AssistantRequestSchema,
   type AssistantStreamEvent,
@@ -8,7 +7,6 @@ import {
 import { ApiErrorCode } from "@tasktrove/types/api-errors"
 import type { ErrorResponse } from "@tasktrove/types/api-responses"
 import { validateRequestBody, createErrorResponse } from "@/lib/utils/validation"
-import { safeReadDataFile } from "@/lib/utils/safe-file-operations"
 import { withApiLogging, type EnhancedRequest } from "@/lib/middleware/api-logger"
 import { withAuthentication } from "@/lib/middleware/auth"
 import { withApiVersion } from "@/lib/middleware/api-version"
@@ -17,15 +15,16 @@ import {
   loadAssistantChat,
   saveAssistantChat,
 } from "@/lib/ai/assistant/chat-store"
+import {
+  isCoordinatorBusy,
+  prepareTurn,
+  releaseCoordinator,
+  tryClaimCoordinator,
+  type TurnFailure,
+} from "@/lib/ai/assistant/coordinator"
 import { buildSystemPrompt } from "@/lib/ai/assistant/prompt"
-import { resolvePendingTurn, runAssistantTurn } from "@/lib/ai/assistant/run-turn"
-import { buildTranscript, getPendingTurn } from "@/lib/ai/assistant/transcript"
-
-/**
- * One conversation, one writer: requests that would change it while a reply is
- * still running are turned away rather than interleaved.
- */
-let isBusy = false
+import { runAssistantTurn } from "@/lib/ai/assistant/run-turn"
+import { buildTranscript } from "@/lib/ai/assistant/transcript"
 
 function busyResponse(): NextResponse<ErrorResponse> {
   return createErrorResponse(
@@ -43,6 +42,33 @@ function chatReadError(): NextResponse<ErrorResponse> {
     500,
     ApiErrorCode.DATA_FILE_READ_ERROR,
   )
+}
+
+function turnFailureResponse(failure: TurnFailure): NextResponse<unknown | ErrorResponse> {
+  switch (failure.code) {
+    case "data-read":
+      return createErrorResponse(
+        failure.message,
+        "File reading or validation failed",
+        500,
+        ApiErrorCode.DATA_FILE_READ_ERROR,
+      )
+    case "chat-read":
+      return chatReadError()
+    case "chat-write":
+      return createErrorResponse(
+        failure.message,
+        "File writing failed",
+        500,
+        ApiErrorCode.DATA_FILE_WRITE_ERROR,
+      )
+    case "ai-disabled":
+      return NextResponse.json({ error: failure.message }, { status: 403 })
+    case "invalid":
+      return NextResponse.json({ error: failure.message }, { status: 400 })
+    case "no-pending":
+      return NextResponse.json({ error: failure.message }, { status: 409 })
+  }
 }
 
 /**
@@ -69,60 +95,18 @@ async function postToAssistant(
   if (!validation.success) return validation.error
   const body = validation.data
 
-  if (isBusy) return busyResponse()
-  isBusy = true
+  if (!tryClaimCoordinator()) return busyResponse()
   let streamStarted = false
 
   try {
-    const fileData = await safeReadDataFile()
-    if (!fileData) {
-      return createErrorResponse(
-        "Failed to read data file",
-        "File reading or validation failed",
-        500,
-        ApiErrorCode.DATA_FILE_READ_ERROR,
-      )
-    }
-
-    const aiSettings = fileData.settings.ai
-    if (!aiSettings.enabled || !aiSettings.apiKey) {
-      return NextResponse.json(
-        { error: "AI is not enabled or no API key is configured" },
-        { status: 403 },
-      )
-    }
-
-    const chat = await loadAssistantChat()
-    if (!chat) return chatReadError()
-
-    if (body.kind === "message") {
-      const resolved = resolvePendingTurn(chat, fileData, "new-message")
-      if (!resolved.ok) return NextResponse.json({ error: resolved.error }, { status: 400 })
-      chat.messages.push({
-        role: "user",
-        content: [...resolved.results, { type: "text", text: body.text }],
-      })
-    } else {
-      if (!getPendingTurn(chat)) {
-        return NextResponse.json({ error: "No proposals are waiting" }, { status: 409 })
-      }
-      const decisions = new Map(body.results.map((result) => [result.toolUseId, result]))
-      const resolved = resolvePendingTurn(chat, fileData, decisions)
-      if (!resolved.ok) return NextResponse.json({ error: resolved.error }, { status: 400 })
-      chat.messages.push({ role: "user", content: resolved.results })
-    }
-
-    if (!(await saveAssistantChat(chat))) {
-      return createErrorResponse(
-        "Failed to save assistant chat",
-        "File writing failed",
-        500,
-        ApiErrorCode.DATA_FILE_WRITE_ERROR,
-      )
-    }
-
-    const client = new Anthropic({ apiKey: aiSettings.apiKey })
-    const system = buildSystemPrompt(body.context, aiSettings.contextFile)
+    const prepared = await prepareTurn(
+      body.kind === "message"
+        ? { kind: "message", text: body.text }
+        : { kind: "decisions", results: body.results },
+    )
+    if (!prepared.ok) return turnFailureResponse(prepared.failure)
+    const { client, model, contextFile, chat } = prepared.turn
+    const system = buildSystemPrompt(body.context, contextFile, "app")
     const abortController = new AbortController()
     const encoder = new TextEncoder()
 
@@ -136,7 +120,7 @@ async function postToAssistant(
         try {
           await runAssistantTurn({
             client,
-            model: aiSettings.model,
+            model,
             system,
             chat,
             emit,
@@ -147,7 +131,7 @@ async function postToAssistant(
             emit({ type: "error", message: err instanceof Error ? err.message : "Unknown error" })
           }
         } finally {
-          isBusy = false
+          releaseCoordinator()
           if (!abortController.signal.aborted) {
             emit({ type: "done" })
             controller.close()
@@ -168,7 +152,7 @@ async function postToAssistant(
       },
     })
   } finally {
-    if (!streamStarted) isBusy = false
+    if (!streamStarted) releaseCoordinator()
   }
 }
 
@@ -178,7 +162,7 @@ async function postToAssistant(
  * Clears the master assistant conversation.
  */
 async function clearConversation(): Promise<NextResponse<{ success: true } | ErrorResponse>> {
-  if (isBusy) return busyResponse()
+  if (isCoordinatorBusy()) return busyResponse()
   if (!(await saveAssistantChat(createEmptyChat()))) {
     return createErrorResponse(
       "Failed to clear assistant chat",

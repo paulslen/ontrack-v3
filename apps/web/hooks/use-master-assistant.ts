@@ -2,10 +2,9 @@
 
 import { useState, useCallback, useEffect, useRef } from "react"
 import { useSetAtom } from "jotai"
-import { format, parse } from "date-fns"
+import { format } from "date-fns"
 import { addTaskAtom, updateTaskAtom } from "@tasktrove/atoms/core/tasks"
-import { INBOX_PROJECT_ID } from "@tasktrove/types/constants"
-import type { UpdateTaskRequest } from "@tasktrove/types/api-requests"
+import { toCreateTaskRequest, toUpdateTaskRequest } from "@/lib/ai/assistant/action-requests"
 import {
   AssistantStreamEventSchema,
   AssistantTranscriptResponseSchema,
@@ -41,14 +40,6 @@ async function readErrorMessage(response: Response): Promise<string> {
     if ("error" in body && typeof body.error === "string") return body.error
   }
   return `Request failed (${response.status})`
-}
-
-function parseDueDate(value: string): Date {
-  return parse(value, "yyyy-MM-dd", new Date())
-}
-
-function parseDueTime(value: string): Date {
-  return parse(value, "HH:mm", new Date())
 }
 
 /**
@@ -171,29 +162,10 @@ export function useMasterAssistant() {
   const applyAction = useCallback(
     async (action: AssistantAction): Promise<string> => {
       if (action.name === "create_task") {
-        const { input } = action
-        const created = await addTask({
-          title: input.title,
-          description: input.description,
-          priority: input.priority,
-          dueDate: input.dueDate ? parseDueDate(input.dueDate) : undefined,
-          dueTime: input.dueTime ? parseDueTime(input.dueTime) : undefined,
-          projectId: input.projectId,
-          labels: input.labelIds,
-          recurring: input.recurring,
-        })
+        const created = await addTask(toCreateTaskRequest(action.input))
         return `Created task with id ${created.id}.`
       }
-
-      const { taskId, dueDate, dueTime, projectId, ...rest } = action.input
-      const updateRequest: UpdateTaskRequest = {
-        id: taskId,
-        ...rest,
-        ...(dueDate !== undefined && { dueDate: dueDate === null ? null : parseDueDate(dueDate) }),
-        ...(dueTime !== undefined && { dueTime: dueTime === null ? null : parseDueTime(dueTime) }),
-        ...(projectId !== undefined && { projectId: projectId ?? INBOX_PROJECT_ID }),
-      }
-      await updateTask({ updateRequest })
+      await updateTask({ updateRequest: toUpdateTaskRequest(action.input) })
       return "Task updated."
     },
     [addTask, updateTask],

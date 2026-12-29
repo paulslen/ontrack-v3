@@ -57,7 +57,7 @@ import {
 } from "@tasktrove/atoms/mutations/tasks";
 import { updateProjectsMutationAtom } from "@tasktrove/atoms/mutations/projects";
 import { recordOperationAtom } from "@tasktrove/atoms/core/history";
-import { getEffectiveDueDate } from "@tasktrove/utils";
+import { normalizeAutoRolloverCompletion } from "@tasktrove/atoms/mutations/task-payloads";
 
 /**
  * Core task management atoms for TaskTrove's Jotai migration
@@ -213,28 +213,12 @@ export const updateTasksAtom = namedAtom(
         return;
       }
 
-      const normalizedUpdates = allowedUpdates.map((updateRequest) => {
-        const originalTask = taskById.get(updateRequest.id);
-        if (
-          !originalTask ||
-          originalTask.completed ||
-          originalTask.recurringMode !== "autoRollover" ||
-          updateRequest.completed !== true ||
-          Object.prototype.hasOwnProperty.call(updateRequest, "dueDate")
-        ) {
-          return updateRequest;
-        }
-
-        const effectiveDueDate = getEffectiveDueDate(originalTask);
-        if (!effectiveDueDate) {
-          return updateRequest;
-        }
-
-        return {
-          ...updateRequest,
-          dueDate: effectiveDueDate,
-        };
-      });
+      const normalizedUpdates = allowedUpdates.map((updateRequest) =>
+        normalizeAutoRolloverCompletion(
+          updateRequest,
+          taskById.get(updateRequest.id),
+        ),
+      );
 
       // Use server mutation which handles optimistic updates automatically
       const updateTasksMutation = get(updateTasksMutationAtom);

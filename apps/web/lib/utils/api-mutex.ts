@@ -15,7 +15,7 @@ class ApiMutex {
   /**
    * Wraps an API handler function with mutex protection
    */
-  async withMutex<T extends NextResponse>(operation: () => Promise<T>): Promise<T> {
+  async withMutex<T>(operation: () => Promise<T>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const queuedOperation = async () => {
         try {
@@ -70,4 +70,12 @@ export function withMutexProtection<T extends NextResponse>(
   return async (request: NextRequest | EnhancedRequest): Promise<T> => {
     return apiMutex.withMutex(() => handler(request))
   }
+}
+
+/**
+ * Runs a read-modify-write of the data file outside an API handler (e.g. a
+ * webhook's background work) in the same queue as the mutex-protected routes.
+ */
+export function withDataFileLock<T>(operation: () => Promise<T>): Promise<T> {
+  return apiMutex.withMutex(operation)
 }

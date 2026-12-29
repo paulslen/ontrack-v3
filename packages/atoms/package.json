@@ -25,6 +25,7 @@
       "pro": "./src/mutations/tasks.pro.ts",
       "default": "./src/mutations/tasks.ts"
     },
+    "./mutations/task-payloads": "./src/mutations/task-payloads.ts",
     "./mutations/settings": "./src/mutations/settings.ts",
     "./mutations/factory": "./src/mutations/factory.ts",
     "./mutations/groups": "./src/mutations/groups.ts",

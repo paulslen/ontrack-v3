@@ -35,6 +35,7 @@ vi.mock("@/lib/middleware/api-version", () => ({
 // Bypass mutex protection in tests for simplicity
 vi.mock("@/lib/utils/api-mutex", () => ({
   withMutexProtection: (handler: (...args: unknown[]) => unknown) => handler,
+  withDataFileLock: <T>(operation: () => Promise<T>): Promise<T> => operation(),
 }))
 
 // Mock API logging middleware - bypass logging in tests but preserve header behavior
