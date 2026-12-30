@@ -27,6 +27,8 @@ interface LabelContentProps {
   onAddLabel: (labelName?: string) => void
   onRemoveLabel: (labelId: LabelId) => void
   mode?: "inline" | "popover"
+  /** "panel" matches the side panel's filled metadata buttons */
+  variant?: "default" | "panel"
   className?: string
   onAddingChange?: (isAdding: boolean) => void
   focusInput?: boolean
@@ -38,6 +40,7 @@ export function LabelContent({
   onAddLabel,
   onRemoveLabel,
   mode = "inline",
+  variant = "default",
   className,
   onAddingChange,
   focusInput,
@@ -96,7 +99,14 @@ export function LabelContent({
 
   return (
     <div className={cn("space-y-2", mode === "popover" && "p-2", className)}>
-      <div className="flex min-h-[38px] flex-wrap items-center gap-1.5 rounded-lg border border-input bg-background px-2 py-1.5">
+      <div
+        className={cn(
+          "flex min-h-[38px] flex-wrap items-center gap-1.5 rounded-lg px-2 py-1.5",
+          variant === "panel"
+            ? "min-h-[42px] border border-transparent bg-muted/20 transition-all duration-200 hover:border-border/50"
+            : "border border-input bg-background",
+        )}
+      >
         {taskLabels.map((label) => (
           <Badge
             key={label.id}

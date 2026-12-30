@@ -3,7 +3,17 @@
 import { useState, useCallback, useEffect, useRef } from "react"
 import { useSetAtom, useAtomValue } from "jotai"
 import { useTranslation } from "@tasktrove/i18n"
-import { X, Flag, Folder, Users, Crosshair, GripVertical, ChevronRight } from "lucide-react"
+import {
+  X,
+  Flag,
+  Folder,
+  Users,
+  Crosshair,
+  GripVertical,
+  ChevronRight,
+  Sparkles,
+  MoreHorizontal,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { TaskCheckbox } from "@/components/ui/custom/task-checkbox"
@@ -26,7 +36,7 @@ import { CommentContent } from "./comment-content"
 import { TaskActionsMenu } from "./task-actions-menu"
 import { TaskCompletionHistory } from "@/components/task/task-completion-history"
 import { TaskDebugBadge } from "@/components/debug"
-import { TaskAiChat } from "./task-ai-chat"
+import { MobileTaskAiChat } from "./mobile-task-ai-chat"
 import { MobileTaskPanelContent } from "./mobile-task-panel-content"
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback"
 import { updateTaskAtom, deleteTaskAtom, toggleTaskAtom } from "@tasktrove/atoms/core/tasks"
@@ -131,8 +141,8 @@ function CollapsibleSection({
 }) {
   const [open, setOpen] = useState(false)
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="space-y-3">
-      <CollapsibleTrigger className="flex w-full items-center gap-1 text-sm text-foreground font-bold hover:text-foreground/80">
+    <Collapsible open={open} onOpenChange={setOpen} className="space-y-2">
+      <CollapsibleTrigger className="flex w-full items-center gap-1 rounded-md py-1 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} />
         {title}
         {hint && <span className="text-xs font-normal text-muted-foreground">{hint}</span>}
@@ -141,6 +151,11 @@ function CollapsibleSection({
     </Collapsible>
   )
 }
+
+const METADATA_BUTTON_CLASS =
+  "flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-accent/50 transition-all duration-200 bg-muted/30 border border-transparent hover:border-border/50"
+
+type PanelMode = "main" | "more"
 
 // Shared task panel content component
 interface TaskPanelContentProps {
@@ -154,6 +169,11 @@ interface TaskPanelContentProps {
   markdownEnabled: boolean
 }
 
+/**
+ * Two views of a task, switched like an accordion:
+ * - main (default): labels and due date, then the AI chat filling the panel
+ * - more: project and priority, then the description, then subtasks and comments
+ */
 function TaskPanelContent({
   task,
   className = "",
@@ -164,8 +184,8 @@ function TaskPanelContent({
   getTaskProject,
   markdownEnabled,
 }: TaskPanelContentProps) {
-  const isMobile = useIsMobile()
   const { t } = useTranslation("task")
+  const [mode, setMode] = useState<PanelMode>("main")
 
   // Visual flash when metadata changes
   const getFlashClass = useTaskMetadataFlash(task)
@@ -173,175 +193,197 @@ function TaskPanelContent({
   const settings = useAtomValue(settingsAtom)
   const aiEnabled = settings.ai.enabled && Boolean(settings.ai.apiKey)
 
+  const project = getTaskProject()
+  const completedSubtasks = task.subtasks.filter((subtask) => subtask.completed).length
+
+  const viewTabs: { value: PanelMode; label: string }[] = [
+    {
+      value: "main",
+      label: aiEnabled ? t("sidePanel.view.chat", "Chat") : t("sidePanel.view.main", "Task"),
+    },
+    { value: "more", label: t("sidePanel.view.more", "More") },
+  ]
+
+  const descriptionEditor = (
+    <MarkdownEditableDiv
+      data-testid="editable-div"
+      value={task.description || ""}
+      onChange={(value: string) => autoSave({ description: value })}
+      className="text-sm leading-relaxed text-muted-foreground rounded-lg min-h-[120px] transition-all duration-200 bg-muted/30 px-3 py-2"
+      placeholder={t("sidePanel.description.placeholder", "Add description...")}
+      multiline={true}
+      markdownEnabled={markdownEnabled}
+    />
+  )
+
   return (
-    <div className={cn("space-y-2", className)}>
-      {/* Debug Badge */}
+    <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
       <TaskDebugBadge task={task} />
 
-      {/* Due Date & Assignment Section */}
-      <div className="space-y-3">
-        <div className={cn(isPro() && "grid grid-cols-2 gap-2.5")}>
-          {/* Due Date */}
-          <TaskSchedulePopover taskId={task.id}>
-            <TaskScheduleTrigger
-              dueDate={task.dueDate}
-              dueTime={task.dueTime}
-              recurring={task.recurring}
-              recurringMode={task.recurringMode}
-              completed={task.completed}
+      {/* Chat / More toggle */}
+      <div className="flex-shrink-0 px-4 pt-3">
+        <div
+          role="tablist"
+          aria-label={t("sidePanel.views", "Task views")}
+          className="grid grid-cols-2 gap-1 rounded-full bg-muted/50 p-1"
+        >
+          {viewTabs.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={mode === value}
+              onClick={() => setMode(value)}
+              className={cn(
+                "flex h-8 items-center justify-center gap-1.5 rounded-full text-sm font-medium transition-all",
+                mode === value
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {value === "main" && aiEnabled ? (
+                <Sparkles className="size-3.5" />
+              ) : value === "more" ? (
+                <MoreHorizontal className="size-3.5" />
+              ) : null}
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {mode === "main" ? (
+        <>
+          {/* Labels & Due Date */}
+          <div className="grid flex-shrink-0 grid-cols-2 gap-2.5 px-4 pt-4">
+            <LabelContent
+              task={task}
+              onAddLabel={onAddLabel}
+              onRemoveLabel={onRemoveLabel}
+              mode="inline"
               variant="panel"
-              className={cn("text-sm font-medium truncate", getFlashClass("schedule"))}
-              fallbackLabel={t("sidePanel.dueDate.placeholder", "Due Date")}
+              className={cn("min-w-0", getFlashClass("labels"))}
             />
-          </TaskSchedulePopover>
+            <TaskSchedulePopover taskId={task.id}>
+              <TaskScheduleTrigger
+                dueDate={task.dueDate}
+                dueTime={task.dueTime}
+                recurring={task.recurring}
+                recurringMode={task.recurringMode}
+                completed={task.completed}
+                variant="panel"
+                className={cn("text-sm font-medium truncate", getFlashClass("schedule"))}
+                fallbackLabel={t("sidePanel.dueDate.placeholder", "Due Date")}
+              />
+            </TaskSchedulePopover>
+          </div>
 
-          {/* Assignment */}
-          {isPro() && (
-            <AssigneeManagementPopover task={task}>
-              <button
-                type="button"
-                className={cn(
-                  "flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-accent/50 transition-all duration-200 bg-muted/30 border border-transparent hover:border-border/50 text-muted-foreground w-full text-left",
-                  getFlashClass("assignees"),
-                )}
-              >
-                <Users className="h-4 w-4" />
-                <div className="flex-1 min-w-0">
-                  <AssigneeBadges task={task} className="gap-1" />
+          {/* AI chat fills the rest, composer pinned to the bottom */}
+          {aiEnabled ? (
+            <MobileTaskAiChat key={task.id} task={task} className="mt-2 flex-1" />
+          ) : (
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
+              {descriptionEditor}
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
+          <div className="flex min-h-full flex-col gap-4 px-4 py-4">
+            {/* Project & Priority */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <ProjectPopover task={task}>
+                <div
+                  className={cn(
+                    METADATA_BUTTON_CLASS,
+                    "text-muted-foreground",
+                    getFlashClass("project"),
+                  )}
+                >
+                  {project ? (
+                    <>
+                      <Folder className="size-4" style={{ color: project.color }} />
+                      <span className="text-sm font-medium truncate">{project.name}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Folder className="h-4 w-4" />
+                      <span className="text-sm font-medium">
+                        {t("sidePanel.category.project", "Project")}
+                      </span>
+                    </>
+                  )}
                 </div>
-              </button>
-            </AssigneeManagementPopover>
-          )}
-        </div>
-      </div>
+              </ProjectPopover>
 
-      {/* Organization Section - Priority & Project */}
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-2.5">
-          {/* Priority */}
-          <PriorityPopover task={task}>
-            <div
-              className={cn(
-                "flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-accent/50 transition-all duration-200 bg-muted/30 border border-transparent hover:border-border/50",
-                task.priority < 4 ? getPriorityTextColor(task.priority) : "text-muted-foreground",
-                getFlashClass("priority"),
+              <PriorityPopover task={task}>
+                <div
+                  className={cn(
+                    METADATA_BUTTON_CLASS,
+                    task.priority < 4
+                      ? getPriorityTextColor(task.priority)
+                      : "text-muted-foreground",
+                    getFlashClass("priority"),
+                  )}
+                >
+                  <Flag className="h-4 w-4" />
+                  <span className="text-sm font-medium">
+                    {task.priority < 4
+                      ? `P${task.priority}`
+                      : t("sidePanel.category.priority", "Priority")}
+                  </span>
+                </div>
+              </PriorityPopover>
+
+              {isPro() && (
+                <AssigneeManagementPopover task={task}>
+                  <button
+                    type="button"
+                    className={cn(
+                      METADATA_BUTTON_CLASS,
+                      "col-span-2 text-muted-foreground w-full text-left",
+                      getFlashClass("assignees"),
+                    )}
+                  >
+                    <Users className="h-4 w-4" />
+                    <div className="flex-1 min-w-0">
+                      <AssigneeBadges task={task} className="gap-1" />
+                    </div>
+                  </button>
+                </AssigneeManagementPopover>
               )}
-            >
-              <Flag className="h-4 w-4" />
-              <span className="text-sm font-medium">
-                {task.priority < 4
-                  ? `P${task.priority}`
-                  : t("sidePanel.category.priority", "Priority")}
-              </span>
-            </div>
-          </PriorityPopover>
 
-          {/* Project */}
-          <ProjectPopover task={task}>
-            <div
-              className={cn(
-                "flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-accent/50 transition-all duration-200 bg-muted/30 border border-transparent hover-border-border/50 text-muted-foreground",
-                getFlashClass("project"),
+              {isPro() && (
+                <div className="col-span-2">
+                  <CurrencyRewardPopover task={task}>
+                    <CurrencyRewardBadge task={task} />
+                  </CurrencyRewardPopover>
+                </div>
               )}
-            >
-              {(() => {
-                const project = getTaskProject()
-                return project ? (
-                  <>
-                    <Folder className="size-4" style={{ color: project.color }} />
-                    <span className="text-sm font-medium truncate">{project.name}</span>
-                  </>
-                ) : (
-                  <>
-                    <Folder className="h-4 w-4" />
-                    <span className="text-sm font-medium">
-                      {t("sidePanel.category.project", "Project")}
-                    </span>
-                  </>
-                )
-              })()}
             </div>
-          </ProjectPopover>
 
-          {/* Task Reward (currency) */}
-          {isPro() && (
-            <div className="col-span-2">
-              <CurrencyRewardPopover task={task}>
-                <CurrencyRewardBadge task={task} />
-              </CurrencyRewardPopover>
-            </div>
-          )}
-        </div>
-      </div>
+            {/* Description takes the space the chat had (it's already in main without AI) */}
+            {aiEnabled && <div className="flex-1">{descriptionEditor}</div>}
 
-      {/* AI Chat Section */}
-      {aiEnabled && <TaskAiChat key={task.id} task={task} />}
-
-      {/* Description Section (collapsed by default) */}
-      <CollapsibleSection
-        title={t("sidePanel.description.title", "Description")}
-        hint={task.description?.trim() ? "•" : undefined}
-      >
-        <MarkdownEditableDiv
-          data-testid="editable-div"
-          value={task.description || ""}
-          onChange={(value: string) => autoSave({ description: value })}
-          className="text-sm text-muted-foreground rounded-lg min-h-[60px] transition-all duration-200 min-w-56 max-w-lg bg-muted/30 focus:border-1"
-          placeholder={t("sidePanel.description.placeholder", "Add description...")}
-          multiline={true}
-          markdownEnabled={markdownEnabled}
-        />
-      </CollapsibleSection>
-
-      {/* Task Completion History Section */}
-      <TaskCompletionHistory task={task} />
-
-      {/* Subtasks Section */}
-      <div className="space-y-3">
-        <h3 className="text-sm text-foreground font-bold">
-          {t("sidePanel.subtasks.title", "Subtasks")}
-        </h3>
-        <SubtaskContent task={task} mode="inline" scrollToBottomKey={1} />
-      </div>
-
-      {/* Tags/Labels Section */}
-      <div className="space-y-3">
-        <h3 className="text-sm text-foreground font-bold">
-          {t("sidePanel.labels.title", "Labels")}
-        </h3>
-        <LabelContent
-          task={task}
-          onAddLabel={onAddLabel}
-          onRemoveLabel={onRemoveLabel}
-          mode="inline"
-        />
-      </div>
-
-      {/* Comments Section (collapsed by default) */}
-      <CollapsibleSection
-        title={t("sidePanel.comments.title", "Comments")}
-        hint={task.comments.length > 0 ? String(task.comments.length) : undefined}
-      >
-        <CommentContent task={task} onAddComment={onAddComment} mode="inline" />
-      </CollapsibleSection>
-
-      {/* Attachments feature removed */}
-
-      {/* Keyboard Shortcuts Hint */}
-      {!isMobile && (
-        <div className="pt-4 mt-2 border-t border-border/50">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <div className="flex items-center gap-1">
-              <kbd className="px-2 py-1 bg-muted/50 border border-border/50 rounded text-xs font-mono">
-                Space
-              </kbd>
-              <span>{t("sidePanel.shortcuts.toggle", "Toggle")}</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <kbd className="px-2 py-1 bg-muted/50 border border-border/50 rounded text-xs font-mono">
-                Esc
-              </kbd>
-              <span>{t("sidePanel.shortcuts.close", "Close")}</span>
+            {/* Subtasks and comments where the chat input was - compact, collapsed */}
+            <div className={cn("space-y-1", !aiEnabled && "mt-auto")}>
+              <TaskCompletionHistory task={task} />
+              <CollapsibleSection
+                title={t("sidePanel.subtasks.title", "Subtasks")}
+                hint={
+                  task.subtasks.length > 0
+                    ? `${completedSubtasks}/${task.subtasks.length}`
+                    : undefined
+                }
+              >
+                <SubtaskContent task={task} mode="inline" scrollToBottomKey={1} />
+              </CollapsibleSection>
+              <CollapsibleSection
+                title={t("sidePanel.comments.title", "Comments")}
+                hint={task.comments.length > 0 ? String(task.comments.length) : undefined}
+              >
+                <CommentContent task={task} onAddComment={onAddComment} mode="inline" />
+              </CollapsibleSection>
             </div>
           </div>
         </div>
@@ -634,19 +676,18 @@ export function TaskSidePanel({ isOpen, onClose, variant = "overlay" }: TaskSide
         </div>
       </div>
 
-      {/* Scrollable Content */}
-      <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
-        <div className="p-3 pb-6">
-          <TaskPanelContent
-            task={task}
-            autoSave={autoSave}
-            onAddComment={handleAddComment}
-            onAddLabel={handleAddLabel}
-            onRemoveLabel={handleRemoveLabel}
-            getTaskProject={getTaskProject}
-            markdownEnabled={settings.general.markdownEnabled}
-          />
-        </div>
+      {/* Content fills the panel; each view scrolls its own middle area */}
+      <div className="flex min-h-0 flex-1 flex-col">
+        <TaskPanelContent
+          key={task.id}
+          task={task}
+          autoSave={autoSave}
+          onAddComment={handleAddComment}
+          onAddLabel={handleAddLabel}
+          onRemoveLabel={handleRemoveLabel}
+          getTaskProject={getTaskProject}
+          markdownEnabled={settings.general.markdownEnabled}
+        />
       </div>
 
       {/* Fixed Footer - Auto-save indicator */}

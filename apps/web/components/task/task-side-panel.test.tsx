@@ -256,6 +256,10 @@ vi.mock("./mobile-task-panel-content", () => ({
   ),
 }))
 
+vi.mock("./mobile-task-ai-chat", () => ({
+  MobileTaskAiChat: () => <div data-testid="task-ai-chat" />,
+}))
+
 vi.mock("./subtask-content", () => ({
   SubtaskContent: ({ task, mode }: SubtaskContentProps) => {
     const completed = task.subtasks.filter((s) => s.completed).length
@@ -725,11 +729,73 @@ describe("TaskSidePanel", () => {
     expect(screen.getByText("1 comment")).toBeInTheDocument()
   })
 
-  it("displays subtask progress correctly", () => {
+  it("collapses subtasks behind a trigger showing progress", async () => {
     render(<TaskSidePanel isOpen={true} onClose={mockOnClose} />)
+    await userEvent.click(screen.getByRole("tab", { name: /More/ }))
 
-    // 1 out of 2 subtasks completed = 50%
+    // Collapsed: the trigger shows 1 of 2 done, the list stays hidden
+    const trigger = screen.getByRole("button", { name: /Subtasks/ })
+    expect(trigger).toHaveTextContent("1/2")
+    expect(screen.queryByText("1/2 subtasks")).not.toBeInTheDocument()
+
+    await userEvent.click(trigger)
     expect(screen.getByText("1/2 subtasks")).toBeInTheDocument()
+  })
+
+  describe("Chat / More views", () => {
+    const renderWithAi = (): void => {
+      const aiSettings = {
+        ...mockSettings,
+        ai: { ...mockSettings.ai, enabled: true, apiKey: "test-key" },
+      }
+      mockJotai.useAtomValue.mockImplementation((atom) => {
+        const label = String(atom?.debugLabel ?? "")
+        if (label === "selectedTaskAtom") return mockTask
+        if (label === "sortedLabelsAtom") return mockAllLabels
+        if (label === "labelsFromIdsAtom") return mockGetLabelsFromIds
+        if (label === "sortedProjectsAtom") return mockProjects
+        if (label === "settingsAtom") return aiSettings
+        return []
+      })
+      render(<TaskSidePanel isOpen={true} onClose={mockOnClose} />)
+    }
+
+    it("opens on labels, due date and the AI chat", () => {
+      renderWithAi()
+
+      expect(screen.getByRole("tab", { name: /Chat/ })).toHaveAttribute("aria-selected", "true")
+      expect(screen.getByTestId("label-submit-button")).toBeInTheDocument()
+      expect(screen.getByTestId("task-schedule-popover")).toBeInTheDocument()
+      expect(screen.getByTestId("task-ai-chat")).toBeInTheDocument()
+
+      // The rarely used parts wait under More
+      expect(screen.queryByText("P2")).not.toBeInTheDocument()
+      expect(screen.queryByText("Test description")).not.toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: /Subtasks/ })).not.toBeInTheDocument()
+    })
+
+    it("More swaps in project, priority, description, subtasks and comments", async () => {
+      renderWithAi()
+
+      await userEvent.click(screen.getByRole("tab", { name: /More/ }))
+
+      expect(screen.queryByTestId("task-ai-chat")).not.toBeInTheDocument()
+      expect(screen.queryByTestId("label-submit-button")).not.toBeInTheDocument()
+      expect(screen.getByText("P2")).toBeInTheDocument()
+      expect(screen.getByText("Test description")).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: /Subtasks/ })).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: /Comments/ })).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole("tab", { name: /Chat/ }))
+      expect(screen.getByTestId("task-ai-chat")).toBeInTheDocument()
+    })
+
+    it("shows the description in the main view when AI is off", () => {
+      render(<TaskSidePanel isOpen={true} onClose={mockOnClose} />)
+
+      expect(screen.getByRole("tab", { name: /Task/ })).toHaveAttribute("aria-selected", "true")
+      expect(screen.getByText("Test description")).toBeInTheDocument()
+    })
   })
 
   it("shows auto-saving indicator", async () => {
@@ -749,30 +815,6 @@ describe("TaskSidePanel", () => {
         title: "New Title",
       },
     })
-  })
-
-  it("task panel keyboard shortcuts are handled by global system", async () => {
-    // This test verifies that keyboard shortcuts for the task panel
-    // are properly documented and expected to work through the global keyboard system
-    // implemented in main-layout-wrapper.tsx
-
-    render(<TaskSidePanel isOpen={true} onClose={mockOnClose} />)
-
-    // Verify the task panel is rendered and shows keyboard shortcuts help
-    expect(screen.getByText("Space")).toBeInTheDocument()
-    expect(screen.getByText("Toggle")).toBeInTheDocument()
-    expect(screen.getByText("Esc")).toBeInTheDocument()
-    expect(screen.getByText("Close")).toBeInTheDocument()
-
-    // The actual keyboard event handling is now done by the global keyboard manager
-    // in main-layout-wrapper.tsx, which tests the unified keyboard system.
-    // This component only displays the UI and expects the global system to:
-    // 1. Handle Escape key to call onClose()
-    // 2. Handle Space key to toggle task completion
-    // 3. Handle other task-specific shortcuts
-
-    // Note: Direct keyboard event testing is not needed here since the component
-    // no longer contains keyboard event handlers - they're managed globally
   })
 
   it("renders schedule section with clickable popover trigger", async () => {
@@ -814,14 +856,13 @@ describe("TaskSidePanel", () => {
     // This depends on how the Star icon is rendered, might need adjustment
   })
 
-  it("displays keyboard shortcuts help", () => {
+  it("does not show the keyboard shortcuts hint", () => {
     render(<TaskSidePanel isOpen={true} onClose={mockOnClose} />)
 
-    expect(screen.getByText("Toggle")).toBeInTheDocument()
-    expect(screen.getByText("Close")).toBeInTheDocument()
+    expect(screen.queryByText("Toggle")).not.toBeInTheDocument()
   })
 
-  it("handles task with no subtasks", () => {
+  it("handles task with no subtasks", async () => {
     const taskWithoutSubtasks = { ...mockTask, subtasks: [] }
 
     // Update mock to return task without subtasks
@@ -837,7 +878,9 @@ describe("TaskSidePanel", () => {
 
     render(<TaskSidePanel isOpen={true} onClose={mockOnClose} />)
 
-    // Should show "Add subtasks" text
+    // Should show "Add subtasks" text once the section is opened
+    await userEvent.click(screen.getByRole("tab", { name: /More/ }))
+    await userEvent.click(screen.getByRole("button", { name: /Subtasks/ }))
     expect(screen.getByText("Add subtasks")).toBeInTheDocument()
   })
 
@@ -996,13 +1039,12 @@ describe("TaskSidePanel", () => {
         expect(container?.className).toContain("border-l")
       })
 
-      it("shows keyboard shortcuts on desktop", () => {
+      it("hides keyboard shortcuts on desktop too", () => {
         mockUseIsMobile.mockReturnValue(false)
 
         render(<TaskSidePanel isOpen={true} onClose={mockOnClose} />)
 
-        expect(screen.getByText("Toggle")).toBeInTheDocument()
-        expect(screen.getByText("Close")).toBeInTheDocument()
+        expect(screen.queryByText("Toggle")).not.toBeInTheDocument()
       })
 
       it("uses optimized width (w-80 instead of w-96)", () => {
@@ -1222,7 +1264,7 @@ describe("TaskSidePanel", () => {
     })
 
     describe("Shared TaskPanelContent Component", () => {
-      it("renders the compact body on mobile and full sections on desktop", () => {
+      it("renders the compact body on mobile and full sections on desktop", async () => {
         // Test mobile
         mockUseIsMobile.mockReturnValue(true)
 
@@ -1237,14 +1279,15 @@ describe("TaskSidePanel", () => {
         rerender(<TaskSidePanel isOpen={true} onClose={mockOnClose} />)
 
         // Same sections should exist
-        expect(screen.getByText("Description")).toBeInTheDocument()
-        expect(screen.getAllByText("Comments")[0]).toBeInTheDocument()
+        expect(screen.getByText("Test description")).toBeInTheDocument()
+        expect(screen.getByRole("tab", { name: /More/ })).toBeInTheDocument()
 
         // Check for due date scheduling functionality (shows actual date since task has dueDate)
         expect(screen.getByText("1/1/2024")).toBeInTheDocument()
         expect(screen.getByText("Schedule")).toBeInTheDocument()
 
-        // Check for priority and project controls (category functionality)
+        // Priority and project live under More
+        await userEvent.click(screen.getByRole("tab", { name: /More/ }))
         expect(screen.getByText("P2")).toBeInTheDocument()
         expect(screen.getAllByText(/project/i).length).toBeGreaterThan(0)
       })
