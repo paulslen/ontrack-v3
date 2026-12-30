@@ -65,6 +65,10 @@ vi.mock("@tasktrove/atoms/ui/filtered-tasks", () => ({
   filteredTasksAtom: { debugLabel: "filteredTasksAtom" },
 }))
 
+vi.mock("./header-quick-nav", () => ({
+  HeaderQuickNav: () => <nav data-testid="header-quick-nav" />,
+}))
+
 vi.mock("@/components/task/focus-timer-display", () => ({
   FocusTimerDisplay: () => null,
 }))
@@ -303,6 +307,34 @@ describe("PageHeader", () => {
     // - On desktop: open = open (desktop sidebar state)
     // This prevents the page header from showing incorrect button states
     expect(collapseButton).toHaveAttribute("aria-label", "Collapse sidebar")
+  })
+
+  describe("title on quick-nav pages", () => {
+    afterEach(() => {
+      mockTaskLists.viewId = "today"
+    })
+
+    it("hides the title on Today, where the highlighted pill names the page", () => {
+      render(<PageHeader />)
+
+      // Kept for screen readers only
+      expect(screen.getByRole("heading", { level: 1 })).toHaveClass("sr-only")
+      expect(screen.getByTestId("header-quick-nav")).toBeInTheDocument()
+    })
+
+    it("hides the title on This week too", () => {
+      mockTaskLists.viewId = "this-week"
+      render(<PageHeader />)
+
+      expect(screen.getByRole("heading", { level: 1 })).toHaveClass("sr-only")
+    })
+
+    it("keeps the title on pages outside the quick nav", () => {
+      mockTaskLists.viewId = "inbox"
+      render(<PageHeader />)
+
+      expect(screen.getByRole("heading", { level: 1 })).not.toHaveClass("sr-only")
+    })
   })
 
   describe("subtitle", () => {

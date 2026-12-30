@@ -87,6 +87,12 @@ export function PageHeader({
 
   const translatedPageInfo = getTranslatedPageInfo()
 
+  // Pages in the quick nav are named by their highlighted pill, so they need no title
+  const isQuickNavPage =
+    routeContext.routeType === "label" ||
+    (routeContext.routeType === "standard" &&
+      (routeContext.viewId === "today" || routeContext.viewId === "this-week"))
+
   // Subtitle data: Today shows date + progress, other views show open task count
   const isTodayView = routeContext.routeType === "standard" && routeContext.viewId === "today"
   const completedToday = useAtomValue(completedTasksTodayAtom)
@@ -132,7 +138,13 @@ export function PageHeader({
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-4 min-w-0">
-              <h1 className="flex shrink-0 items-center gap-2.5 text-2xl sm:text-3xl font-semibold tracking-tight text-foreground leading-tight truncate">
+              <h1
+                className={cn(
+                  "flex shrink-0 items-center gap-2.5 text-2xl sm:text-3xl font-semibold tracking-tight text-foreground leading-tight truncate",
+                  // Still announced to screen readers when the highlighted pill names the page
+                  isQuickNavPage && "sr-only",
+                )}
+              >
                 {pageInfo.color && (
                   <span
                     className="size-3 shrink-0 rounded-full"
@@ -142,8 +154,9 @@ export function PageHeader({
                 )}
                 {translatedPageInfo.title}
               </h1>
-              {/* Sidebar collapsed on desktop: the other destinations (Today + labels) sit beside the title */}
-              {!sidebarOpen && !isMobile && <HeaderQuickNav />}
+              {/* Desktop: Today, This week and labels - in place of the title on those pages,
+                  beside it elsewhere when the sidebar is collapsed */}
+              {!isMobile && (isQuickNavPage || !sidebarOpen) && <HeaderQuickNav />}
             </div>
             <div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground">
               <span className="truncate" data-testid="page-header-subtitle">
@@ -201,7 +214,7 @@ export function PageHeader({
         </div>
       </div>
 
-      {/* Mobile: one-tap switch between Today and labels, full header width */}
+      {/* Mobile: one-tap switch between Today, This week and labels, full header width */}
       {isMobile && <HeaderQuickNav variant="dots" />}
 
       {/* Command Palette */}
