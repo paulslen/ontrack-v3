@@ -138,6 +138,7 @@ export const DEFAULT_ROUTE = `/${DEFAULT_VIEW_ID}` as const;
 export const STANDARD_VIEW_IDS = [
   "inbox",
   "today",
+  "this-week",
   "upcoming",
   "habits",
   "calendar",
@@ -178,6 +179,11 @@ export const STANDARD_VIEW_METADATA: Record<
     title: "Today's Tasks",
     description: "Keep up with everything scheduled for today",
     iconType: "today" as const,
+  },
+  "this-week": {
+    title: "This Week",
+    description: "Everything due through Sunday, including overdue tasks",
+    iconType: "this-week" as const,
   },
   upcoming: {
     title: "Upcoming",
@@ -265,6 +271,10 @@ export const START_VIEW_METADATA = {
 export const VIEW_CONFIG_OPTIONS = {
   today: {
     calendarDisabled: true,
+    showCompletedDisabled: false,
+  },
+  "this-week": {
+    calendarDisabled: false,
     showCompletedDisabled: false,
   },
   inbox: {

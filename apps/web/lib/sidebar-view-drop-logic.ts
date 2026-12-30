@@ -2,8 +2,16 @@ import { INBOX_PROJECT_ID } from "@tasktrove/types/constants"
 import type { UpdateTaskRequest } from "@tasktrove/types/api-requests"
 import type { Task } from "@tasktrove/types/core"
 import type { TaskId } from "@tasktrove/types/id"
+import { getEndOfThisWeek, isDueThroughThisWeek } from "@tasktrove/utils"
 
-export const SIDEBAR_VIEW_DROP_IDS = ["inbox", "today", "upcoming", "completed", "habits"] as const
+export const SIDEBAR_VIEW_DROP_IDS = [
+  "inbox",
+  "today",
+  "this-week",
+  "upcoming",
+  "completed",
+  "habits",
+] as const
 
 export type SidebarViewDropId = (typeof SIDEBAR_VIEW_DROP_IDS)[number]
 
@@ -86,6 +94,14 @@ export const getSidebarViewDropUpdate = (
         id: taskId,
         dueDate: today,
       }
+    case "this-week":
+      if (task && isDueThroughThisWeek(task, now)) {
+        return null
+      }
+      return {
+        id: taskId,
+        dueDate: normalizeToStartOfDay(getEndOfThisWeek(now)),
+      }
     case "upcoming":
       if (normalizedDueDate && normalizedDueDate.getTime() > today.getTime()) {
         return null
@@ -103,6 +119,8 @@ export const getSidebarViewDropSuccessMessage = (viewId: SidebarViewDropId, coun
       return count === 1 ? "Task moved to Inbox" : `${count} tasks moved to Inbox`
     case "today":
       return count === 1 ? "Task due today" : `${count} tasks due today`
+    case "this-week":
+      return count === 1 ? "Task due this Sunday" : `${count} tasks due this Sunday`
     case "upcoming":
       return count === 1 ? "Task scheduled for tomorrow" : `${count} tasks scheduled for tomorrow`
     case "completed":
@@ -118,6 +136,8 @@ export const getSidebarViewDropNoChangeMessage = (viewId: SidebarViewDropId, cou
       return count === 1 ? "Task already in Inbox" : "All tasks already in Inbox"
     case "today":
       return count === 1 ? "Task already due today" : "All tasks already due today"
+    case "this-week":
+      return count === 1 ? "Task already due this week" : "All tasks already due this week"
     case "upcoming":
       return count === 1 ? "Task already in Upcoming" : "All tasks already in Upcoming"
     case "completed":

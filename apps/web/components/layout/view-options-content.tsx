@@ -63,6 +63,8 @@ export function ViewOptionsContent({ onAdvancedSearch }: ViewOptionsContentProps
     switch (view) {
       case "today":
         return VIEW_CONFIG_OPTIONS.today
+      case "this-week":
+        return VIEW_CONFIG_OPTIONS["this-week"]
       case "inbox":
         return VIEW_CONFIG_OPTIONS.inbox
       case "upcoming":

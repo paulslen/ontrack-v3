@@ -39,6 +39,7 @@ import {
 } from "@tasktrove/atoms/data/tasks/ordering";
 import {
   clearNullValues,
+  getDefaultNewTaskDueDate,
   getEffectiveDueDate,
   processRecurringTaskCompletion,
 } from "@tasktrove/utils";
@@ -59,11 +60,12 @@ export const buildTaskCreatePayload = (
     completed: DEFAULT_TASK_COMPLETED,
     archived: taskData.archived,
     priority: taskData.priority ?? DEFAULT_TASK_PRIORITY,
+    // Undated tasks are due the coming Sunday, so nothing sits unscheduled
     dueDate: taskData.dueDate
       ? taskData.dueDate instanceof Date
         ? taskData.dueDate
         : new Date(taskData.dueDate)
-      : undefined,
+      : getDefaultNewTaskDueDate(),
     dueTime: taskData.dueTime,
     projectId: taskData.projectId ?? INBOX_PROJECT_ID,
     labels: taskData.labels ?? DEFAULT_TASK_LABELS,

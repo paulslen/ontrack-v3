@@ -19,7 +19,11 @@ import {
 } from "@tasktrove/atoms/ui/views";
 import { selectedTaskIdAtom } from "@tasktrove/atoms/ui/selection";
 import { shouldTaskBeInInbox } from "@tasktrove/utils";
-import { getEffectiveDueDate } from "@tasktrove/utils";
+import {
+  getEffectiveDueDate,
+  isDueMoreThanAMonthAway,
+  isDueThroughThisWeek,
+} from "@tasktrove/utils";
 import {
   createLabelSlug,
   createProjectGroupSlug,
@@ -129,7 +133,9 @@ export function routeContainsTaskBase(
       return task.projectId === route.viewId;
 
     case "label":
-      return task.labels.includes(route.viewId);
+      return (
+        task.labels.includes(route.viewId) && !isDueMoreThanAMonthAway(task)
+      );
 
     case "projectgroup": {
       if (!groups || !task.projectId) return false;
@@ -149,6 +155,8 @@ export function routeContainsTaskBase(
             dueDate &&
               (isToday(dueDate) || (isPast(dueDate) && !isToday(dueDate))),
           );
+        case "this-week":
+          return isDueThroughThisWeek(task);
         case "upcoming":
           return Boolean(dueDate && isFuture(dueDate) && !isToday(dueDate));
         case "completed":
@@ -156,7 +164,10 @@ export function routeContainsTaskBase(
         case "habits":
           return Boolean(task.recurring) && !task.completed;
         case "inbox":
-          return shouldTaskBeInInbox(task.projectId, projectIds);
+          return (
+            shouldTaskBeInInbox(task.projectId, projectIds) &&
+            !isDueMoreThanAMonthAway(task)
+          );
         case "all":
           return true;
         default:
@@ -280,7 +291,9 @@ export function buildFocusCandidates({
     }
   }
 
-  taskLabels.forEach((label, index) => {
+  // Inbox and label views hide tasks due more than a month away
+  const isFarOff = isDueMoreThanAMonthAway(task);
+  (isFarOff ? [] : taskLabels).forEach((label, index) => {
     const labelPath = buildLabelPath(label);
     pushCandidate(
       {
@@ -295,7 +308,7 @@ export function buildFocusCandidates({
   });
 
   const dueDate = getEffectiveDueDate(task);
-  const inInbox = shouldTaskBeInInbox(task.projectId, projectIds);
+  const inInbox = shouldTaskBeInInbox(task.projectId, projectIds) && !isFarOff;
 
   if (dueDate && (isToday(dueDate) || (isPast(dueDate) && !isToday(dueDate)))) {
     pushCandidate(
@@ -303,6 +316,14 @@ export function buildFocusCandidates({
       "/today",
       2,
       "today",
+    );
+  }
+  if (isDueThroughThisWeek(task)) {
+    pushCandidate(
+      { pathname: "/this-week", viewId: "this-week", routeType: "standard" },
+      "/this-week",
+      2.05,
+      "this-week",
     );
   }
   if (dueDate && isFuture(dueDate) && !isToday(dueDate)) {

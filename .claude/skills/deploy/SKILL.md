@@ -9,7 +9,7 @@ The server runs the app as the Docker container `tasktrove` (image `tasktrove-lo
 the checkout `~/dev/ontrack-v3` on `paul@paullen.com`.
 
 - Data: `/home/paul/data` (bind-mounted to `/app/data`) — `data.json`, `assistant-chat.json`
-- Keys: `~/tasktrove.env` (`AUTH_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `CRON_SECRET`)
+- Keys: `~/tasktrove.env` (`AUTH_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `CRON_SECRET`, `TZ=America/New_York`)
 - Backups made by deploys: `~/tasktrove-backups/data-<timestamp>.tar.gz` (last 30 kept)
 
 Everything is done by `scripts/deploy.sh`. Never hand-run `docker rm`/`docker run` on the server

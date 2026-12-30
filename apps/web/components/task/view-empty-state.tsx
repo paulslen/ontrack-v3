@@ -11,6 +11,7 @@ import {
   UserRoundCheck,
   UserRoundPlus,
   History,
+  CalendarRange,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useTranslation } from "@tasktrove/i18n"
@@ -49,6 +50,14 @@ function getViewConfigs(t: (key: string, fallback: string) => string): Record<st
       description: t(
         "emptyStates.today.description",
         "Tasks with today's due date will appear here. Set due dates on your tasks to stay on track with your daily goals.",
+      ),
+    },
+    "this-week": {
+      icon: CalendarRange,
+      title: t("emptyStates.thisWeek.title", "Nothing due this week"),
+      description: t(
+        "emptyStates.thisWeek.description",
+        "Tasks due through Sunday, including overdue ones, show up here.",
       ),
     },
     upcoming: {

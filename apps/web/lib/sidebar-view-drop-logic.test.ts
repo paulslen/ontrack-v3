@@ -144,4 +144,28 @@ describe("sidebar-view-drop-logic", () => {
 
     expect(update).toBeNull()
   })
+
+  it("makes a task due this Sunday when dropped on This week", () => {
+    const wednesday = new Date(2026, 11, 30, 10, 0)
+    const update = getSidebarViewDropUpdate(
+      TASK_ID,
+      makeTask({ dueDate: new Date(2027, 0, 20) }),
+      "this-week",
+      wednesday,
+    )
+
+    expect(update).toEqual({ id: TASK_ID, dueDate: new Date(2027, 0, 3) })
+  })
+
+  it("leaves tasks already due this week alone", () => {
+    const wednesday = new Date(2026, 11, 30, 10, 0)
+    const update = getSidebarViewDropUpdate(
+      TASK_ID,
+      makeTask({ dueDate: new Date(2026, 11, 1) }),
+      "this-week",
+      wednesday,
+    )
+
+    expect(update).toBeNull()
+  })
 })

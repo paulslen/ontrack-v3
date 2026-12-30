@@ -12,6 +12,8 @@ import {
   activeTasksAtom,
   completedTasksAtom,
   todayTasksAtom,
+  thisWeekTasksAtom,
+  filterTasksForLabelView,
   upcomingTasksAtom,
   inboxTasksAtom,
   calendarTasksAtom,
@@ -47,6 +49,7 @@ export function createBaseViewResolver(
     all: () => incompleteTasks,
     inbox: () => filterIncompleteOrArchived(get(inboxTasksAtom)),
     today: () => filterIncompleteOrArchived(get(todayTasksAtom)),
+    "this-week": () => filterIncompleteOrArchived(get(thisWeekTasksAtom)),
     upcoming: () => filterIncompleteOrArchived(get(upcomingTasksAtom)),
     recent: () => recentTasks,
     calendar: () => filterIncompleteOrArchived(get(calendarTasksAtom)),
@@ -68,9 +71,7 @@ export function createBaseViewResolver(
 
     try {
       const labelId = LabelIdSchema.parse(viewId);
-      return incompleteTasks.filter((task: Task) =>
-        task.labels.includes(labelId),
-      );
+      return filterTasksForLabelView(incompleteTasks, labelId);
     } catch {
       // Not a valid label ID
     }
@@ -170,7 +171,7 @@ export const labelTaskCountsAtom = atom<Record<LabelId, number>>((get) => {
     const counts: Record<LabelId, number> = {};
 
     for (const label of labels) {
-      const labelTasks = tasks.filter((t) => t.labels.includes(label.id));
+      const labelTasks = filterTasksForLabelView(tasks, label.id);
 
       // Use base filtering only (no UI preferences) for sidebar counts.
       counts[label.id] = labelTasks.length;
@@ -203,6 +204,7 @@ export const taskCountsAtom = atom((get) => {
       total: allCount,
       inbox: get(taskCountForViewAtom("inbox")),
       today: get(taskCountForViewAtom("today")),
+      thisWeek: get(taskCountForViewAtom("this-week")),
       upcoming: get(taskCountForViewAtom("upcoming")),
       recent: get(taskCountForViewAtom("recent")),
       calendar: get(taskCountForViewAtom("calendar")),
@@ -218,6 +220,7 @@ export const taskCountsAtom = atom((get) => {
       total: 0,
       inbox: 0,
       today: 0,
+      thisWeek: 0,
       upcoming: 0,
       recent: 0,
       calendar: 0,

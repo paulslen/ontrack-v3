@@ -3,7 +3,16 @@
  * Defines the standard views shown in the sidebar
  */
 
-import { Inbox, Calendar, Clock, CheckSquare, ListTodo, Repeat, History } from "lucide-react"
+import {
+  Inbox,
+  Calendar,
+  CalendarRange,
+  Clock,
+  CheckSquare,
+  ListTodo,
+  Repeat,
+  History,
+} from "lucide-react"
 export interface MainNavItem {
   id: string
   label: string
@@ -39,6 +48,13 @@ export function getMainNavItems({ taskCountsData, t }: MainNavItemsConfig): Main
       icon: <Calendar className="h-4 w-4" />,
       count: taskCountsData.today || 0,
       href: "/today",
+    },
+    {
+      id: "this-week",
+      label: t("common:mainNav.thisWeek", "This week"),
+      icon: <CalendarRange className="h-4 w-4" />,
+      count: taskCountsData.thisWeek || 0,
+      href: "/this-week",
     },
     {
       id: "upcoming",

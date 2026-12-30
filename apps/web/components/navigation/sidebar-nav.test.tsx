@@ -192,6 +192,20 @@ describe("SidebarNav", () => {
     expect(screen.getByText("Completed")).toBeInTheDocument()
   })
 
+  it("pins Today, This week and Recurring above Labels", () => {
+    render(<SidebarNav />, { wrapper: TestWrapper })
+
+    const order = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"))
+      .filter((href) => href === "/today" || href === "/this-week" || href === "/habits")
+    expect(order).toEqual(["/today", "/this-week", "/habits"])
+
+    // Visible without opening "More"
+    expect(screen.getByRole("link", { name: /This week/ })).toBeVisible()
+    expect(screen.getByRole("link", { name: /Recurring/ })).toBeVisible()
+  })
+
   it("orders sections Today, Labels, More with Labels open by default", () => {
     render(<SidebarNav />, { wrapper: TestWrapper })
 

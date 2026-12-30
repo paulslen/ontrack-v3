@@ -65,6 +65,9 @@ interface SidebarNavProps {
   ) => ReturnType<typeof getMainNavItems>
 }
 
+/** Views pinned above Labels, in this order; the rest live under "More" */
+const PINNED_NAV_ITEM_IDS = ["today", "this-week", "habits"] as const
+
 export function SidebarNav({ mainNavItemsFilter }: SidebarNavProps) {
   // Translation setup
   const { t } = useTranslation(["navigation", "common"])
@@ -88,8 +91,12 @@ export function SidebarNav({ mainNavItemsFilter }: SidebarNavProps) {
   const mainNavItems = (mainNavItemsFilter ?? ((items) => items))(
     getMainNavItems({ taskCountsData, t }),
   )
-  const todayNavItem = mainNavItems.find((item) => item.id === "today")
-  const otherNavItems = mainNavItems.filter((item) => item.id !== "today")
+  const pinnedNavItems = PINNED_NAV_ITEM_IDS.flatMap((id) =>
+    mainNavItems.filter((item) => item.id === id),
+  )
+  const otherNavItems = mainNavItems.filter(
+    (item) => !PINNED_NAV_ITEM_IDS.some((id) => id === item.id),
+  )
 
   const renderNavItem = (item: MainNavItem) => {
     const viewId = isSidebarViewDropId(item.id) ? item.id : null
@@ -147,11 +154,11 @@ export function SidebarNav({ mainNavItemsFilter }: SidebarNavProps) {
 
       <Separator />
 
-      {/* Today - pinned at the top, always visible */}
-      {todayNavItem && (
+      {/* Today, This week, Recurring - pinned at the top, always visible */}
+      {pinnedNavItems.length > 0 && (
         <SidebarGroup>
           <SidebarGroupContent>
-            <SidebarMenu>{renderNavItem(todayNavItem)}</SidebarMenu>
+            <SidebarMenu>{pinnedNavItems.map(renderNavItem)}</SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       )}

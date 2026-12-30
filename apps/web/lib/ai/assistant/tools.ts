@@ -61,7 +61,7 @@ const READ_TOOLS = {
 const WRITE_TOOLS = {
   create_task: {
     description:
-      "Propose creating a new task. The user sees it as a proposal and must approve it before it is created.",
+      "Propose creating a new task. The user sees it as a proposal and must approve it before it is created. Without a dueDate, the task is due the coming Sunday (the Sunday after, if today is Sunday).",
     schema: CreateTaskToolInputSchema,
   },
   update_task: {

@@ -1,4 +1,5 @@
 import { format, parse } from "date-fns"
+import { getDefaultNewTaskDueDate } from "@tasktrove/utils"
 import type { AssistantAction } from "@tasktrove/types/assistant"
 import type { LabelId, ProjectId, TaskId } from "@tasktrove/types/id"
 
@@ -78,6 +79,8 @@ export function summarizeAction(action: AssistantAction, lookup: ActionNameLooku
       details.push(
         `Due ${formatDate(input.dueDate)}${input.dueTime ? ` at ${formatTime(input.dueTime)}` : ""}`,
       )
+    } else {
+      details.push(`Due ${format(getDefaultNewTaskDueDate(), "EEE, MMM d, yyyy")} (default)`)
     }
     if (input.recurring) details.push(`Repeats ${describeRecurrence(input.recurring)}`)
     if (input.priority && input.priority < 4) details.push(`Priority P${input.priority}`)

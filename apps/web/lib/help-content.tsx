@@ -119,6 +119,23 @@ export function getHelpContent(routeContext: RouteContext): HelpContent | null {
         ),
       }
 
+    case "this-week":
+      return {
+        title: "This Week",
+        content: (
+          <HelpSection>
+            <HelpDescription>Everything you need to deal with by Sunday.</HelpDescription>
+            <HelpList
+              items={[
+                "Shows tasks due through this Sunday, plus overdue tasks",
+                "New tasks without a due date are due the coming Sunday, so they land here",
+                "Drag a task here to make it due this Sunday",
+              ]}
+            />
+          </HelpSection>
+        ),
+      }
+
     case "inbox":
       return {
         title: "Inbox",
@@ -133,6 +150,7 @@ export function getHelpContent(routeContext: RouteContext): HelpContent | null {
                 "Quickly capture tasks without worrying about categories",
                 "Add projects, labels, and due dates to organize",
                 "Process your inbox regularly to maintain clarity",
+                "Tasks due more than a month away are hidden here; find them in Upcoming",
               ]}
             />
             <HelpTip>

@@ -115,6 +115,7 @@ export type StandardViewId =
   | "all"
   | "inbox"
   | "today"
+  | "this-week"
   | "upcoming"
   | "completed"
   | "calendar";

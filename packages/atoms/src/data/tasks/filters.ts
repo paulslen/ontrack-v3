@@ -6,8 +6,12 @@
 import { atom } from "jotai";
 import { isToday, isPast, isFuture, subDays } from "date-fns";
 import type { Task } from "@tasktrove/types/core";
-import { getEffectiveDueDate } from "@tasktrove/utils";
-import type { GroupId } from "@tasktrove/types/id";
+import {
+  getEffectiveDueDate,
+  isDueMoreThanAMonthAway,
+  isDueThroughThisWeek,
+} from "@tasktrove/utils";
+import type { GroupId, LabelId } from "@tasktrove/types/id";
 import { LabelIdSchema, GroupIdSchema } from "@tasktrove/types/id";
 import { shouldTaskBeInInbox } from "@tasktrove/utils";
 import { collectProjectIdsFromGroup } from "@tasktrove/utils/group-utils";
@@ -55,6 +59,7 @@ export const activeTasksAtom = namedAtom(
 /**
  * Inbox tasks - tasks with no project or assigned to the special inbox project
  * Includes orphaned tasks (tasks with projectIds that reference non-existent projects)
+ * Hides tasks due more than a month away so the inbox shows what needs attention soon
  */
 export const inboxTasksAtom = namedAtom(
   "inboxTasksAtom",
@@ -64,8 +69,10 @@ export const inboxTasksAtom = namedAtom(
         const activeTasks = get(activeTasksAtom);
         const projectIds = get(projectIdsAtom);
 
-        return activeTasks.filter((task: Task) =>
-          shouldTaskBeInInbox(task.projectId, projectIds),
+        return activeTasks.filter(
+          (task: Task) =>
+            shouldTaskBeInInbox(task.projectId, projectIds) &&
+            !isDueMoreThanAMonthAway(task),
         );
       },
       "inboxTasksAtom",
@@ -131,6 +138,38 @@ export const upcomingTasksAtom = namedAtom(
     ),
   ),
 );
+
+/**
+ * Tasks due through the end of this Sunday (including overdue tasks)
+ */
+export const thisWeekTasksAtom = namedAtom(
+  "thisWeekTasksAtom",
+  atom((get) =>
+    withErrorHandling(
+      () => {
+        const activeTasks = get(activeTasksAtom);
+        get(appRefreshTriggerAtom); // Subscribe to refresh events
+        return activeTasks.filter((task: Task) => isDueThroughThisWeek(task));
+      },
+      "thisWeekTasksAtom",
+      [],
+    ),
+  ),
+);
+
+/**
+ * Tasks shown in a label view: those with the label, except ones due more than
+ * a month away (like the inbox)
+ */
+export function filterTasksForLabelView(
+  tasks: Task[],
+  labelId: LabelId,
+): Task[] {
+  return tasks.filter(
+    (task: Task) =>
+      task.labels.includes(labelId) && !isDueMoreThanAMonthAway(task),
+  );
+}
 
 /**
  * Calendar tasks - tasks with due dates
@@ -324,6 +363,8 @@ export const baseFilteredTasksAtom = namedAtom(
           switch (routeContext.viewId) {
             case "today":
               return get(todayTasksAtom);
+            case "this-week":
+              return get(thisWeekTasksAtom);
             case "upcoming":
               return get(upcomingTasksAtom);
             case "recent":
@@ -353,9 +394,7 @@ export const baseFilteredTasksAtom = namedAtom(
           // Filter tasks by label ID
           try {
             const labelId = LabelIdSchema.parse(routeContext.viewId);
-            return activeTasks.filter((task: Task) =>
-              task.labels.includes(labelId),
-            );
+            return filterTasksForLabelView(activeTasks, labelId);
           } catch {
             return [];
           }

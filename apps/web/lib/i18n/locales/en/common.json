@@ -39,6 +39,10 @@
     "upcoming": {
       "description": "Tasks with future due dates show up here, helping you plan ahead and prepare for what's coming next.",
       "title": "No upcoming tasks"
+    },
+    "thisWeek": {
+      "title": "Nothing due this week",
+      "description": "Tasks due through Sunday, including overdue ones, show up here."
     }
   },
   "mainNav": {
@@ -49,6 +53,7 @@
     "inbox": "Inbox",
     "recent": "Recent",
     "today": "Today",
-    "upcoming": "Upcoming"
+    "upcoming": "Upcoming",
+    "thisWeek": "This week"
   }
 }

@@ -32,7 +32,7 @@ const TASK_CAPTURE_INSTRUCTIONS = `Capturing tasks:
 
 When the user mentions something they need or want to do ("call mom tomorrow", "dentist friday 3pm", "need to renew my passport", "buy milk and eggs"), treat it as a request to add it, even without words like "add" or "task". Propose create_task straight away rather than asking follow-up questions:
 - Write a short, clear, action-first title ("Call Mom", "Renew passport"); move extra detail into the description.
-- Turn relative dates and times into dueDate and dueTime using today's date below.
+- Turn relative dates and times into dueDate and dueTime using today's date below. With no date mentioned, leave dueDate out: every new task without one is due the coming Sunday (the Sunday after, if today is Sunday).
 - Set priority only when urgency is stated or obvious.
 - Put it in a project and add labels only when one clearly fits (call list_projects_and_labels first if you need the ids); otherwise leave it in the Inbox.
 - One task per distinct to-do; several to-dos in one message means several proposals in parallel.

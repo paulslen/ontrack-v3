@@ -50,6 +50,7 @@ export * from "./notification";
 
 // Effective due date utilities for auto-rollover recurring tasks
 export * from "./effective-due-date";
+export * from "./due-date-windows";
 
 // Recurring task processor utilities
 export * from "./recurring-task-processor";
